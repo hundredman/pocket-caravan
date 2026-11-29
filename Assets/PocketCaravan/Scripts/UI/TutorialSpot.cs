@@ -87,6 +87,8 @@ namespace PocketCaravan
         void Update()
         {
             cur = Find();
+            // 11/29 은샘 "길 안내 설명이 또 나온다": 다 보인 설명은 키를 안 누르고 창을 닫아도(Esc) 본 것으로 친다
+            if (shownId != null && dimWanted && dim > .6f && (cur == null || cur.Value.id != shownId) && (shownId == "journal.guide" || shownId == "guide.pick")) MarkSeen(shownId);
             if (cur != null) last = cur;
             float dt = Time.unscaledDeltaTime;
             if (cur == null) { shownId = null; dimWanted = false; dim = Mathf.MoveTowards(dim, 0f, dt / FadeOut); return; }
@@ -148,7 +150,8 @@ namespace PocketCaravan
                 { holdFrame = Time.frameCount; return Zone("journal.credit", "journal.credit", "#신용 단계\n배달·납품: 해내면 점수가 차요\n단계가 오르면: 게시판에 새 의뢰가 열려요", false); }
             }
             // 11/19 은샘: 안내하던 일이 끝나 길 안내가 멈췄다 → 할 일 카드에서 수첩을 여는 법 (처음 한 번 어둡게, 아무 키나)
-            if (!IntroActive && !blocking && !Seen("guide.pick") && QuestTracker.PickShowing)
+            // 11/29 수첩에서 [길 안내] 설명을 이미 봤으면 다시 알려 주지 않는다 (안내를 직접 끈 뒤 같은 설명이 또 나왔다)
+            if (!IntroActive && !blocking && !Seen("guide.pick") && !Seen("journal.guide") && QuestTracker.PickShowing)
             { return Zone("guide.pick", "task.card", "#길 안내가 멈췄어요\n끝낸 일 다음은 저절로 안내하지 않아요\n▶이 카드나 Q로 수첩을 열고 [길 안내]를 눌러요", false); }
             if (ControlLesson.IsActive(ControlLesson.Quests))
             {
