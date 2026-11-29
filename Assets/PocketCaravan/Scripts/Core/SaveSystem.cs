@@ -96,7 +96,8 @@ namespace PocketCaravan
 
         /// <summary>
         /// 11/08 게임 이름을 바리바리로 바꾸며 프로젝트 이름(productName)도 PocketCaravan → 바리바리로 바꿨다.
-        /// 저장 폴더(persistentDataPath)가 이 이름을 따라 바뀌므로, 새 폴더에 본편 저장이 없고 예전 폴더가 있으면 예전 폴더를 한 번 복사한다.
+        /// 11/29 스팀 준비로 회사 이름(companyName)도 DefaultCompany → Bobusang으로 바꿨다.
+        /// 저장 폴더(persistentDataPath = …/회사 이름/게임 이름)가 이 이름들을 따라 바뀌므로, 새 폴더에 본편 저장이 없고 예전 폴더가 있으면 예전 폴더를 한 번 복사한다.
         /// 새 폴더에 이미 있는 파일(Player.log 등)은 덮지 않고, 예전 폴더는 그대로 남긴다.
         /// 로그인 기억·소리 설정 같은 PlayerPrefs는 옮기지 못한다 (한 번 다시 넣는다).
         /// </summary>
@@ -106,13 +107,29 @@ namespace PocketCaravan
             try
             {
                 string now = Application.persistentDataPath;
-                string old = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(now) ?? "", "PocketCaravan");
-                if (!Directory.Exists(old) || string.Equals(System.IO.Path.GetFullPath(old).TrimEnd('\\', '/'), System.IO.Path.GetFullPath(now).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)) return;
                 if (File.Exists(System.IO.Path.Combine(now, "pocket_caravan_save.json")) || File.Exists(System.IO.Path.Combine(now, "pocket_caravan_preview_save.json"))) return;
-                int copied = CopyMissing(old, now);
-                if (copied > 0) Debug.Log($"[저장] 이름이 바리바리로 바뀌어 예전 저장 폴더를 옮겼다 ({copied}개): {old} → {now}");
+                foreach (var old in OldFolders(now))
+                {
+                    if (!Directory.Exists(old) || string.Equals(System.IO.Path.GetFullPath(old).TrimEnd('\\', '/'), System.IO.Path.GetFullPath(now).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)) continue;
+                    int copied = CopyMissing(old, now);
+                    if (copied > 0) { Debug.Log($"[저장] 게임·회사 이름이 바뀌어 예전 저장 폴더를 옮겼다 ({copied}개): {old} → {now}"); return; }
+                }
             }
             catch (Exception e) { Debug.LogWarning("[저장] 예전 저장 폴더 옮기기 실패 (예전 폴더는 그대로): " + e.Message); }
+        }
+
+        /// <summary>예전 저장 폴더 후보, 최근 것부터: 옛 회사 이름 + 지금 게임 이름, 지금 회사 이름 + 옛 게임 이름, 옛 회사 이름 + 옛 게임 이름</summary>
+        internal static string[] OldFolders(string now)
+        {
+            const string OldCompany = "DefaultCompany", OldProduct = "PocketCaravan";
+            now = now.TrimEnd('\\', '/');
+            string companyDir = System.IO.Path.GetDirectoryName(now) ?? "", root = System.IO.Path.GetDirectoryName(companyDir) ?? "", product = System.IO.Path.GetFileName(now);
+            return new[]
+            {
+                System.IO.Path.Combine(root, OldCompany, product),
+                System.IO.Path.Combine(companyDir, OldProduct),
+                System.IO.Path.Combine(root, OldCompany, OldProduct),
+            };
         }
 
         static int CopyMissing(string from, string to)
