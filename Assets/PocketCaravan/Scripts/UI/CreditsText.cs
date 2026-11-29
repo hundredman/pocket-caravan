@@ -8,12 +8,12 @@ namespace PocketCaravan
 
         public static readonly Section[] Sections =
         {
-            new Section("바리바리 (Pocket Caravan)",
+            new Section("바리바리 (Baribari) · 보부상",
                 "은샘 · 고려, 중앙 대륙 동쪽\n윤채 · 베네치아, 온라인 서버, 공용 화면\n은인 · 아라비아\n기우 · 북유럽, 시작 이야기와 배우기"),
             new Section("그림",
-                "땅·건물·나무·물·소품 타일: Ninja Adventure Asset Pack (Pixel-boy, AAA) · CC0\n캐릭터와 물건 그림은 팀이 직접 찍었어요.\n일부 배경 그림은 생성형 AI로 초안을 만든 뒤 팀이 도트로 다듬었어요."),
+                "땅·건물·나무·물·소품 타일: Ninja Adventure Asset Pack (Pixel-boy, AAA) · CC0\n그 밖의 그림은 팀이 AI 도구(Claude, GPT)와 함께 만들고 도트로 다듬었어요."),
             new Section("소리",
-                "기본 음악과 효과음: Ninja Adventure Asset Pack (Pixel-boy, AAA) · CC0\n화면 소리: Kenney Interface Sounds · CC0\n발소리와 물소리: Kenney RPG Audio, Impact Sounds · CC0, rubberduck 40 CC0 water/splash/slime SFX · CC0\n지역 음악 일부는 팀이 직접 만들었어요."),
+                "기본 음악과 효과음: Ninja Adventure Asset Pack (Pixel-boy, AAA) · CC0\n화면 소리: Kenney Interface Sounds · CC0\n발소리와 물소리: Kenney RPG Audio, Impact Sounds · CC0, rubberduck 40 CC0 water/splash/slime SFX · CC0\n지역 음악과 일부 효과음은 팀이 AI 도구(Claude)와 함께 코드로 만들었어요."),
             new Section("글꼴",
                 "Galmuri (Lee Minseo) · SIL Open Font License 1.1"),
             new Section("만든 도구",
