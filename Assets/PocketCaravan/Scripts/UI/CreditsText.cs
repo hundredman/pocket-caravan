@@ -13,7 +13,7 @@ namespace PocketCaravan
             new Section("그림",
                 "땅·건물·나무·물·소품 타일: Ninja Adventure Asset Pack (Pixel-boy, AAA) · CC0\n그 밖의 그림은 팀이 AI 도구(Claude, GPT)와 함께 만들고 도트로 다듬었어요."),
             new Section("소리",
-                "기본 음악과 효과음: Ninja Adventure Asset Pack (Pixel-boy, AAA) · CC0\n화면 소리: Kenney Interface Sounds · CC0\n발소리와 물소리: Kenney RPG Audio, Impact Sounds · CC0, rubberduck 40 CC0 water/splash/slime SFX · CC0\n지역 음악과 일부 효과음은 팀이 AI 도구(Claude)와 함께 코드로 만들었어요."),
+                "기본 음악과 효과음: Ninja Adventure Asset Pack (Pixel-boy, AAA) · CC0\n시작 화면 음악: Town Theme RPG (cynicmusic) · CC0\n화면 소리: Kenney Interface Sounds · CC0\n발소리와 물소리: Kenney RPG Audio, Impact Sounds · CC0, rubberduck 40 CC0 water/splash/slime SFX · CC0\n지역 음악과 일부 효과음은 팀이 AI 도구(Claude)와 함께 코드로 만들었어요."),
             new Section("글꼴",
                 "Galmuri (Lee Minseo) · SIL Open Font License 1.1"),
             new Section("만든 도구",
