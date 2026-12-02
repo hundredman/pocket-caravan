@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+[ "$RENEWED_LINEAGE" = /etc/letsencrypt/live/baribari-ip ] || exit 0
+install -m 640 -o root -g caddy "$RENEWED_LINEAGE/privkey.pem" /etc/caddy/baribari-ip/privkey.pem
+install -m 644 -o root -g caddy "$RENEWED_LINEAGE/fullchain.pem" /etc/caddy/baribari-ip/fullchain.pem
+systemctl reload caddy
