@@ -17,7 +17,8 @@
     "test:full": "node test/fullsave.mjs",
     "test:extras": "node test/extras.mjs",
     "test:backup": "node test/backup.mjs",
-    "test:market": "node test/market.mjs"
+    "test:market": "node test/market.mjs",
+    "test:limits": "node test/limits.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1179.0",

@@ -315,9 +315,11 @@ namespace PocketCaravan
         /// </summary>
         void Lost(string reason, int code)
         {
-            bool final = code == 4001 || code == 4002 || code == 4004 || code == 4005 || code == 4006;
+            bool final = code == 4001 || code == 4002 || code == 4004 || code == 4005 || code == 4006 || code == 4007 || code == 4008;
             if (final) wantOnline = false;
             Drop(reason);
+            // 12/02 무료 이용 제한: 자리가 없거나(4007) 오늘 시간을 다 썼다(4008). 서버가 보낸 이유를 가운데에도 띄우고 혼자 하기로 이어 간다
+            if ((code == 4007 || code == 4008) && !string.IsNullOrEmpty(LastError)) Notify.Show(LastError.Replace("서버: ", ""), 6f);
             if (!wantOnline) { retries = 0; WorldClock.Leave(); return; }   // 잠깐 끊겨 다시 붙는 동안은 세상 시계를 그대로 쓴다
             retries++;
             Status = State.Waiting;
@@ -332,6 +334,8 @@ namespace PocketCaravan
             4004 => "같은 이름으로 다른 곳에서 접속해서 여기는 끊었습니다",
             4005 => null,   // 로그인 실패: 서버가 먼저 보낸 이유(error)를 그대로 둔다
             4006 => null,   // 관리자가 끊음(내보내기·계정 지움): 이유는 서버가 먼저 보냈다
+            4007 => null,   // 12/02 동시 접속 상한: 이유("지금 접속한 사람이 많아요")는 서버가 먼저 보냈다
+            4008 => null,   // 12/02 오늘 온라인 시간을 다 씀: 이유는 서버가 먼저 보냈다
             _ => $"서버가 연결을 닫았습니다 ({code}{(string.IsNullOrEmpty(text) ? "" : " " + text)})",
         };
 

@@ -6,11 +6,15 @@
  *   BACKUP_BUCKET  자동 백업을 두는 S3 버킷 (수명 주기 규칙: 7일 뒤 삭제)
  *   AWS_REGION     기본 ap-northeast-2 (서울)
  *   PORT · HOST    기본 8787 · 127.0.0.1 (앞의 Caddy만 들어오게)
+ *   MAX_ONLINE     동시 접속 상한 (기본 100). 넘으면 4007로 닫는다
+ *   DAILY_MINUTES  1인 하루 온라인 시간 (분, 기본 60, 한국 시간 0시에 다시). 아끼는 중일 때만 건다(다 쓰면 4008)
+ *   EGRESS_GB_MONTH 한 달 전송 예산 (GB, 기본 100 = AWS 무료). 이 속도를 넘으면 아끼기(하루 시간 제한)를 켠다
+ *   LIMIT_EXEMPT   두 제한을 받지 않는 이름 (쉼표로, 시연·점검 계정)
  * TABLE과 BACKUP_BUCKET이 둘 다 없으면 내 컴퓨터 시험용: 메모리에 둔다(끄면 사라진다).
  * AWS 권한은 EC2에 붙인 IAM 역할에서 받는다. 액세스 키를 코드나 서버에 넣지 않는다.
  * 나중에 사람이 늘면 맵마다 방을 나누고 서버를 여러 대로 늘린다.
  */
-import { WorldRoom } from "./world.js";
+import { WorldRoom, limitsFromEnv } from "./world.js";
 import { Store, MemoryBackend, DynamoBackend } from "./store.js";
 import { MemoryBox, S3Box } from "./backups.js";
 import { startServer } from "./server.js";
@@ -34,13 +38,15 @@ try {
   process.exit(1);
 }
 
-const room = new WorldRoom(store, backups);
+const limits = limitsFromEnv(env);
+const room = new WorldRoom(store, backups, limits);
 const port = Number(env.PORT ?? 8787), host = env.HOST ?? "127.0.0.1";
 const server = await startServer(room, {
   port, host,
   adminKey: (env.ADMIN_KEY ?? "").trim(),
   testScheduled: process.argv.includes("--test-scheduled"),
 });
+console.log(`이용 제한: 동시 ${limits.maxOnline}명 · 아낄 때 1인 하루 ${limits.dailyMs / 60_000}분 (월 전송 ${limits.egressBudget / 1e9}GB 기준) · 제외 ${limits.exempt.size}명`);
 console.log(`바리바리 서버 켜짐: ws://${host}:${port}/ws · 저장소 ${table ? `DynamoDB ${table} · 백업 S3 ${bucket} (${region})` : "메모리 (시험용, 끄면 사라짐)"}`);
 
 // 배포·재시작 때 (systemctl restart → SIGTERM): 사용량을 적고 접속을 1012로 닫은 뒤 끈다

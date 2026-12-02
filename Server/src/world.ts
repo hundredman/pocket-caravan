@@ -168,7 +168,48 @@ interface Treasure { id: number; idx: number; seed: number; at: number; found: s
 /** 관리자 알림 글자 수 */
 const NOTICE_MAX = 120;
 
-export const Close = { TooMany: 4001, Version: 4002, Timeout: 4003, Replaced: 4004, Login: 4005, Admin: 4006 } as const;
+export const Close = { TooMany: 4001, Version: 4002, Timeout: 4003, Replaced: 4004, Login: 4005, Admin: 4006, Full: 4007, DailyLimit: 4008 } as const;
+
+/**
+ * 무료 이용 제한 (2026-12-02 발표).
+ * - 동시 접속 100명: 서버 성능 때문이라 늘 건다. 꽉 찼을 때 새 사람이 오면, 오늘 1시간 넘게 한 사람이 있으면
+ *   가장 오래 한 사람이 자리를 양보하고(4007), 없으면 새 사람을 돌려보낸다(4007).
+ * - 1인 하루 1시간: 전송비(월 무료 100GB) 때문이라 이번 달 전송량이 예산 속도를 넘을 때만 건다("아끼기").
+ *   그때는 5분 예고 뒤 4008로 닫고, 오늘 1시간을 다 쓴 사람은 들어오지 못한다.
+ * 닫힌 게임은 다시 접속하지 않고 혼자 하기로 이어 간다. 하루·한 달은 한국 시간으로 센다.
+ * exempt에 넣은 이름(소문자)은 제한을 받지 않는다(시연·점검용).
+ */
+export interface Limits { maxOnline: number; dailyMs: number; warnMs: number; exempt: Set<string>; egressBudget: number; }
+export const DEFAULT_LIMITS: Limits = { maxOnline: 100, dailyMs: 60 * 60_000, warnMs: 5 * 60_000, exempt: new Set(), egressBudget: 100e9 };
+/** 아끼기를 켜는 기준: 이번 달 전송량이 (예산 × 지난 날짜 비율 + 예산의 10%)를 넘으면. 월초에 잠깐 몰린 것으로 켜지지 않게 여유를 둔다 */
+const EGRESS_SLACK = 0.1;
+/** 메시지 하나에 붙는 WebSocket · TLS · TCP 머리 어림 (발표 계산 24~76바이트의 위쪽) */
+const MSG_OVERHEAD = 60;
+/** 서버가 내보낸 바이트 (알람마다 이번 달 합계로 옮긴다) */
+let egressPending = 0;
+/** 이용 시간을 저장소에 맞춰 적는 간격 (서버가 갑자기 꺼져도 이만큼만 잃는다) */
+const PLAY_SAVE_MS = 60_000;
+/** 환경 변수(MAX_ONLINE · DAILY_MINUTES · DAILY_SECONDS(시험용) · LIMIT_EXEMPT)로 제한을 정한다. 이상한 값은 기본값 */
+export function limitsFromEnv(env: Record<string, string | undefined>): Limits {
+  const num = (v: string | undefined, def: number) => { const n = Number(v); return v !== undefined && v.trim() !== "" && Number.isFinite(n) && n > 0 ? n : def; };
+  const dailyMs = env.DAILY_SECONDS ? num(env.DAILY_SECONDS, 3600) * 1000 : num(env.DAILY_MINUTES, 60) * 60_000;
+  return {
+    egressBudget: num(env.EGRESS_GB_MONTH, DEFAULT_LIMITS.egressBudget / 1e9) * 1e9,
+    maxOnline: Math.floor(num(env.MAX_ONLINE, DEFAULT_LIMITS.maxOnline)),
+    dailyMs,
+    warnMs: Math.min(DEFAULT_LIMITS.warnMs, dailyMs / 2),
+    exempt: new Set((env.LIMIT_EXEMPT ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean)),
+  };
+}
+const KST_MS = 9 * 3600_000;
+/** 한국 시간 날짜 (YYYY-MM-DD) */
+function kstDay(now: number): string { return new Date(now + KST_MS).toISOString().slice(0, 10); }
+/** 한국 시간 이번 달이 얼마나 지났는지 (0~1) */
+function kstMonthFraction(now: number): number {
+  const d = new Date(now + KST_MS);
+  const start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), end = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
+  return (now + KST_MS - start) / (end - start);
+}
 
 /** 서버에 저장하는 돈·짐 (계정마다) */
 interface SaveData { money: number; items: string[]; counts: number[]; costs: number[]; at: number; }
@@ -225,6 +266,8 @@ interface Player {
   heard: number;
   /** 서버가 닫기로 한 접속 (닫히는 중) */
   gone?: boolean;
+  /** 하루 이용 시간: 누구로 세는지(저장소 키) · 무슨 날 · 이번 접속 전까지 쓴 ms · 이번 접속(또는 마지막 적기) 시작 · 예고했는지 */
+  play?: { who: string; day: string; before: number; since: number; warned: boolean; deadline?: number };
 }
 
 export class WorldRoom {
@@ -260,9 +303,20 @@ export class WorldRoom {
   private usage: Usage = { day: "", opens: 0, msgs: 0, admin: 0 };
   private usageSaved = 0;
 
-  constructor(store: Store, backups: BackupBox) {
+  private limits: Limits;
+  /** 이번 달 전송량 (저장소 키 "egress:YYYY-MM") · 아끼기(하루 1시간 제한)가 켜졌는지 */
+  private egress = { month: "", bytes: 0, savedAt: 0 };
+  private tight = false;
+  /**
+   * 오늘(한국 시간) 사람마다 쓴 온라인 시간 ms. 저장소에는 하루 한 항목("play:YYYY-MM-DD")으로,
+   * 바뀐 것이 있을 때 1분에 한 번만 쓴다 (사람마다 매분 쓰면 100명에 하루 14만 번이 된다).
+   */
+  private playDay = { day: "", map: {} as Record<string, number>, dirty: false, savedAt: 0 };
+
+  constructor(store: Store, backups: BackupBox, limits: Partial<Limits> = {}) {
     this.store = store;
     this.backups = backups;
+    this.limits = { ...DEFAULT_LIMITS, ...limits };
   }
 
   /**
@@ -303,6 +357,8 @@ export class WorldRoom {
     clearTimeout(this.alarmTimer);
     await this.saveUsage(true);
     for (const [s, p] of this.live()) this.shut(s, p, 1012, "restart");
+    await this.flushPlay(true);   // 끄기 전에 오늘 몫 표를 남긴다
+    if (this.egress.month) await this.store.put(`egress:${this.egress.month}`, this.egress.bytes + egressPending);   // 한 번도 안 읽었으면 쓰지 않는다(덮어쓰기 방지)
   }
 
   /** 알람 (Durable Object의 getAlarm·setAlarm과 같다: 하나만 걸리고, 새로 걸면 바뀐다). 울리면 줄에 서서 alarm()을 부른다 */
@@ -379,6 +435,7 @@ export class WorldRoom {
         if (me.key || me.acct) this.replaceOld(ws, me);
         if (!me.acct) me.name = this.uniqueName(name || me.id, ws);
         me.look = cleanMap(msg.look);
+        if (!(await this.admitLimits(ws, me, now))) return;
         const seq = (await this.store.get<number>("tradeSeq")) ?? 0;
         send(ws, {
           t: "welcome", v: PROTOCOL, id: me.id, name: me.name, online: this.count(), seq,
@@ -600,6 +657,136 @@ export class WorldRoom {
     }
   }
 
+  // ---------------- 무료 이용 제한 (2026-12-02) ----------------
+
+  /** 제한을 받지 않는 사람인가 (시연·점검 계정) */
+  private exempt(me: Player): boolean {
+    return this.limits.exempt.has(me.name.toLowerCase());
+  }
+
+  /** 오늘 몫 표를 준비한다. 날이 바뀌었으면 어제 표를 적고 오늘 표를 읽는다 */
+  private async playMap(day: string): Promise<Record<string, number>> {
+    if (this.playDay.day !== day) {
+      await this.flushPlay(true);
+      this.playDay = { day, map: (await this.store.get<Record<string, number>>(`play:${day}`)) ?? {}, dirty: false, savedAt: Date.now() };
+    }
+    return this.playDay.map;
+  }
+
+  /** 바뀐 오늘 몫 표를 저장소에 쓴다 (force가 아니면 1분에 한 번만) */
+  private async flushPlay(force: boolean): Promise<void> {
+    const pd = this.playDay, now = Date.now();
+    if (!pd.day || !pd.dirty || (!force && now - pd.savedAt < PLAY_SAVE_MS)) return;
+    pd.dirty = false;
+    pd.savedAt = now;
+    await this.store.put(`play:${pd.day}`, pd.map);
+  }
+
+  /** 이 사람의 지금까지 쓴 시간을 오늘 몫 표(메모리)에 옮긴다. 저장소에는 flushPlay가 쓴다 */
+  private notePlay(p: Player, now: number): void {
+    const pl = p.play;
+    if (!pl || pl.day !== this.playDay.day) return;
+    const total = this.played(p, now);
+    pl.before = total;
+    pl.since = now;
+    this.playDay.map[pl.who] = total;
+    this.playDay.dirty = true;
+  }
+
+  /** hello 마지막: 자리와 오늘 시간을 보고 들인다. 들이면 이용 시간을 세기 시작한다. 아니면 이유를 알리고 닫는다 */
+  private async admitLimits(ws: WebSocket, me: Player, now: number): Promise<boolean> {
+    if (this.exempt(me)) return true;
+    const day = kstDay(now);
+    const who = me.acct || (me.key ? "guest:" + me.key : "id:" + me.id);
+    const before = (await this.playMap(day))[who] ?? 0;
+    const usedUp = before >= this.limits.dailyMs;
+    if (this.tight && usedUp) {
+      this.refuseDaily(ws, me);
+      return false;
+    }
+    // 같은 계정·게임(key)으로 다시 붙은 예전 접속은 replaceOld가 이미 닫아서 세지 않는다
+    if (this.count(ws) >= this.limits.maxOnline) {
+      // 꽉 찼다: 오늘 1시간 넘게 한 사람 중 가장 오래 한 사람이 자리를 내준다 (새 사람도 1시간을 넘겼으면 양보받지 않는다)
+      let longest: [WebSocket, Player] | null = null;
+      for (const [s, p] of this.live()) {
+        if (s === ws || !p.play || this.exempt(p)) continue;
+        const used = this.played(p, now);
+        if (used >= this.limits.dailyMs && (!longest || used > this.played(longest[1], now))) longest = [s, p];
+      }
+      if (usedUp || !longest) {
+        send(ws, { t: "error", why: `지금 접속한 사람이 꽉 찼어요 (최대 ${this.limits.maxOnline}명). 혼자 하기로 계속하고, 잠시 뒤 다시 접속해 주세요` });
+        this.shut(ws, me, Close.Full, "full");
+        return false;
+      }
+      const [ls, lp] = longest;
+      send(ls, { t: "error", why: `접속한 사람이 꽉 차서, 오늘 ${this.minutes(this.limits.dailyMs)}분 넘게 한 분부터 새로 온 사람에게 자리를 양보해요. 혼자 하기로 계속하고, 자리가 나면 다시 접속해 주세요` });
+      this.shut(ls, lp, Close.Full, "yield");
+    }
+    me.play = { who, day, before, since: now, warned: false };
+    return true;
+  }
+
+  private minutes(ms: number): number { return Math.max(1, Math.round(ms / 60_000)); }
+
+  private refuseDaily(ws: WebSocket, me: Player): void {
+    send(ws, { t: "error", why: `이번 달 서버 데이터를 아끼는 중이라 하루 온라인 시간(${this.minutes(this.limits.dailyMs)}분)을 다 쓰면 쉬어요. 혼자 하기로 계속하고, 내일 다시 접속해 주세요` });
+    this.shut(ws, me, Close.DailyLimit, "daily");
+  }
+
+  /** 이 사람이 오늘 쓴 시간 (ms) */
+  private played(p: Player, now: number): number {
+    return p.play ? p.play.before + (now - p.play.since) : 0;
+  }
+
+  /** 알람마다: 이번 달 전송량을 더하고, 예산 속도를 넘었는지(아끼기)를 정한다. 바뀌면 모두에게 알린다 */
+  private async tickEgress(now: number): Promise<void> {
+    const month = kstDay(now).slice(0, 7);
+    if (this.egress.month !== month) {   // 켠 뒤 처음이거나 달이 바뀌었다: 저장소에서 이번 달 값을 읽는다
+      this.egress = { month, bytes: (await this.store.get<number>(`egress:${month}`)) ?? 0, savedAt: now };
+    }
+    this.egress.bytes += egressPending;
+    egressPending = 0;
+    if (now - this.egress.savedAt >= PLAY_SAVE_MS) {
+      this.egress.savedAt = now;
+      await this.store.put(`egress:${month}`, this.egress.bytes);
+    }
+    const budget = this.limits.egressBudget;
+    const tight = this.egress.bytes > budget * (kstMonthFraction(now) + EGRESS_SLACK) || this.egress.bytes >= budget;
+    if (tight === this.tight) return;
+    this.tight = tight;
+    console.log(`아끼기 ${tight ? "켬" : "끔"}: 이번 달 전송 ${(this.egress.bytes / 1e9).toFixed(2)}GB / 예산 ${(budget / 1e9).toFixed(0)}GB`);
+    this.broadcast({ t: "notice", text: tight
+      ? `이번 달 서버 데이터를 아끼는 중이에요. 지금부터 한 사람당 하루 ${this.minutes(this.limits.dailyMs)}분까지 온라인으로 놀 수 있어요`
+      : "서버 데이터 아끼기가 끝났어요. 온라인 시간 제한이 풀렸어요" }, () => true);
+  }
+
+  /** 알람마다: 날이 바뀌었으면 새로 센다. 아끼는 중이면 하루 시간을 다 쓴 사람에게 5분 예고 뒤 닫는다. 오늘 몫 표는 1분에 한 번 쓴다 */
+  private async tickLimits(now: number): Promise<void> {
+    await this.tickEgress(now);
+    const day = kstDay(now);
+    for (const [, p] of this.live()) {   // 한국 시간 0시를 넘겼다: 어제 몫을 어제 표에 넣고 오늘 0분부터
+      if (p.play && p.play.day !== day) { this.notePlay(p, now); p.play = { ...p.play, day, before: 0, since: now, warned: false, deadline: undefined }; }
+    }
+    await this.playMap(day);
+    for (const [s, p] of this.live()) {
+      const pl = p.play;
+      if (!pl) continue;
+      this.notePlay(p, now);
+      if (!this.tight) { pl.warned = false; pl.deadline = undefined; }
+      else if (pl.deadline !== undefined && now >= pl.deadline) {
+        this.refuseDaily(s, p);
+      } else if (!pl.warned) {
+        const left = this.limits.dailyMs - this.played(p, now);
+        if (left - SWEEP_MS <= this.limits.warnMs) {   // 다음 알람 전에 예고 구간에 들어가도 지금 알린다
+          pl.warned = true;
+          pl.deadline = now + Math.max(left, this.limits.warnMs);   // 아끼기가 켜질 때 이미 넘긴 사람도 예고 시간은 받는다
+          send(s, { t: "notice", text: `오늘 온라인 시간이 ${Math.ceil((pl.deadline - now) / 60_000)}분 남았어요. 다 쓰면 혼자 하기로 이어져요` });
+        }
+      }
+    }
+    await this.flushPlay(false);
+  }
+
   /** 접속이 닫혔다 (게임이 닫았거나, 서버가 shut으로 닫은 뒤의 마무리). 오류로 끊겨도 ws 라이브러리가 close를 부른다 */
   async webSocketClose(ws: WebSocket): Promise<void> {
     this.left(ws);
@@ -617,6 +804,7 @@ export class WorldRoom {
     // 1시간이 지나 사람 수가 줄면 공유 장터 크기도 바꿔 알린다
     const before = this.lastScale, scale = this.marketScale(now);
     if (scale !== before) this.broadcast({ t: "online", online: this.count(), marketScale: scale }, () => true);
+    await this.tickLimits(now);   // 하루 이용 시간: 예고 · 다 쓰면 닫기
     this.settleAuction(now);   // 13단계 경매가 끝났으면 알린다
     this.tickTreasure(now);    // 13단계 보물 상자를 숨기거나(때가 됐으면) 치운다(너무 오래 못 찾았으면)
     await this.saveUsage(false);
@@ -647,6 +835,10 @@ export class WorldRoom {
           tradeSeq: (await this.store.get<number>("tradeSeq")) ?? 0,
           tradesKept: trades.length, lastTradeAt: trades.at(-1)?.at ?? 0,
           // 예전 Cloudflare 무료 한도 어림 (estimate · limit). 관리 도구·시험이 이 모양을 읽어서 그대로 둔다
+          limits: {
+            maxOnline: this.limits.maxOnline, dailyMinutes: this.limits.dailyMs / 60_000, tight: this.tight,
+            egressMonth: this.egress.month, egressGB: +((this.egress.bytes + egressPending) / 1e9).toFixed(3), egressBudgetGB: this.limits.egressBudget / 1e9,
+          },
           usage: { ...this.usage, estimate: this.usage.opens + this.usage.admin + Math.ceil(this.usage.msgs / 20), limit: 100_000 },
         });
       }
@@ -955,6 +1147,10 @@ export class WorldRoom {
       else if (g.from === ws) this.gifts.delete(gid);
     }
     if (me.map) this.toMap(me.map, { t: "leave", id: me.id }, ws);
+    if (me.play) {   // 나간 사람의 이용 시간을 오늘 몫 표(메모리)에 남긴다. 저장소에는 다음 알람이 쓴다
+      this.notePlay(me, Date.now());
+      me.play = undefined;
+    }
     this.seen(me, Date.now());
     this.broadcast({ t: "online", online: this.count(ws), marketScale: this.marketScale(Date.now()) }, (o) => o !== ws);
   }
@@ -1035,7 +1231,7 @@ function send(ws: WebSocket, msg: unknown): void {
 }
 
 function sendRaw(ws: WebSocket, json: string): void {
-  try { ws.send(json); } catch { /* 끊긴 소켓 */ }
+  try { ws.send(json); egressPending += Buffer.byteLength(json) + MSG_OVERHEAD; } catch { /* 끊긴 소켓 */ }
 }
 
 /** 관리 요청의 답 (JSON) */
