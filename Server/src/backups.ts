@@ -79,11 +79,19 @@ export class S3Box implements BackupBox {
   }
 
   async get(day: string): Promise<Uint8Array | undefined> {
+    const key = PREFIX + day + SUFFIX;
     try {
-      const out = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: PREFIX + day + SUFFIX }));
+      const out = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
       return await out.Body?.transformToByteArray();
     } catch (e) {
-      if ((e as { name?: string }).name === "NoSuchKey") return undefined;
+      const name = (e as { name?: string }).name;
+      if (name === "NoSuchKey") return undefined;
+      // 12/03 IAM 정책(iam-policy.json)은 목록 권한을 auto/ 접두사로만 준다. 그러면 S3는 없는 파일에
+      //   NoSuchKey(404) 대신 AccessDenied(403)를 준다 → 목록으로 정말 없는지 보고, 없으면 "없음"으로 답한다
+      if (name === "AccessDenied") {
+        const list = await this.s3.send(new ListObjectsV2Command({ Bucket: this.bucket, Prefix: key, MaxKeys: 1 }));
+        if (!list.Contents?.some((o: { Key?: string }) => o.Key === key)) return undefined;
+      }
       throw e;
     }
   }

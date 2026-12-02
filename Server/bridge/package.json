@@ -1,0 +1,16 @@
+{
+  "name": "pocket-caravan-bridge",
+  "private": true,
+  "version": "0.1.0",
+  "description": "옛 Cloudflare 주소로 오는 옛 빌드 접속을 새 AWS 서버로 넘기는 다리",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261128.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.169.0"
+  }
+}

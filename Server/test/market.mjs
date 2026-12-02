@@ -41,7 +41,10 @@ check(!!replay && replay.list.filter((t) => t.item === item).length === 2, "예�
 
 // 공유 장터 크기: 최근 1시간 접속한 사람 수로 정한다 (1 + (사람 − 1)/3, 최대 3)
 const s1 = a.welcome.marketScale, s2 = b.welcome.marketScale;
-check(Number.isFinite(s1) && s1 >= 1 && s2 > s1, `사람이 늘면 공유 장터 배율이 커진다 (${s1} → ${s2})`);
+check(Number.isFinite(s1) && s1 >= 1 && s1 <= 3, `공유 장터 배율은 1~3 (${s1})`);
+// 12/03 앞의 시험들이 최근 1시간 접속자를 채워 두면 A가 들어올 때 이미 3이라 더 커질 수 없다 (EC2에서 이어 돌릴 때)
+if (s1 < 3) check(s2 > s1, `사람이 늘면 공유 장터 배율이 커진다 (${s1} → ${s2})`);
+else console.log(`건너뜀: 최근 1시간 접속자가 이미 많아 배율이 처음부터 3이라, 커지는지는 못 본다`);
 const more = [];
 for (let i = 0; i < 10; i++) more.push(await join("장터" + i, { snap: true }));
 const top = more[more.length - 1].welcome.marketScale;

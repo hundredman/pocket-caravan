@@ -181,10 +181,12 @@ export class FakeS3 {
       }
       case "GetObject": {
         const o = this.objects.get(input.Key);
-        if (!o) fail("NoSuchKey", "The specified key does not exist.");
+        // 12/03 실제 S3 + deploy/iam-policy.json: 목록 권한이 auto/ 접두사 조건부라, 없는 파일은 404가 아니라 403
+        if (!o) fail("AccessDenied", "Access Denied");
         return { Body: { transformToByteArray: async () => new Uint8Array(o.body) } };
       }
       case "ListObjectsV2": {
+        if (!(input.Prefix ?? "").startsWith("auto/")) fail("AccessDenied", "iam-policy.json은 auto/ 접두사 목록만 허락한다");
         const keys = [...this.objects.keys()].filter((k) => k.startsWith(input.Prefix ?? "")).sort();
         const from = input.ContinuationToken ? Number(input.ContinuationToken) : 0;
         const part = keys.slice(from, from + 2);

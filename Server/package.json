@@ -18,6 +18,7 @@
     "test:extras": "node test/extras.mjs",
     "test:backup": "node test/backup.mjs",
     "test:market": "node test/market.mjs",
+    "test:games": "node test/games.mjs",
     "test:limits": "node test/limits.mjs"
   },
   "dependencies": {
