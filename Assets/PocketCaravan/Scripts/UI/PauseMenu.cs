@@ -2,20 +2,22 @@ using UnityEngine;
 
 namespace PocketCaravan
 {
-    /// <summary>Esc 메뉴: 계속, 상업 백과, 소리, 화면(전체·창, 11/19), 처음부터. 11/18 저장은 저절로 된다 (단추 대신 아래에 "자동 저장 · 방금")</summary>
+    /// <summary>Esc 메뉴: 계속, 상업 백과, 소리, 화면(전체·창, 11/19), 게임 끝내기(11/25), 처음부터, 아래 작은 글씨 '만든 사람들'(11/28). 11/18 저장은 저절로 된다 (단추 대신 아래에 "자동 저장 · 방금")</summary>
     public class PauseMenu : MonoBehaviour
     {
-        bool open, confirmNew;
+        bool open, confirmNew, credits;
         Vector2 issueScroll;
+        float creditScroll;
         Rect lastWindow, issueViewport;
 
         void Update()
         {
             if (!InputReader.CancelPressed()) return;
+            if (open && credits) { credits = false; Sfx.Play("open"); return; }   // 11/28 만든 사람들에서는 Esc가 메뉴로 돌아간다
             if (open) { Close(); return; }
             if (UIState.Blocking || UIState.JustClosed || GameManager.I == null || GameManager.I.IsTravelling) return;
             if (!UIState.TryOpen(this, Close)) return;
-            open = true; confirmNew = false;
+            open = true; confirmNew = false; credits = false;
             GameManager.I.SaveNow();   // 11/18 메뉴를 열 때도 한 번 저장해 둔다 (아래 "자동 저장 · 방금")
             Sfx.Play("open");
         }
@@ -36,7 +38,7 @@ namespace PocketCaravan
             UIStyle.Begin();
             GUI.depth = -10;   // 다른 글자들 위에
             KeyNav.Begin(this);   // 11/17 ↑↓로 고르고 Enter·Space
-            try { DrawMenu(); } finally { KeyNav.End(); }
+            try { if (credits) DrawCredits(); else DrawMenu(); } finally { KeyNav.End(); }
         }
 
         void DrawMenu()
@@ -46,7 +48,7 @@ namespace PocketCaravan
             float w = Mathf.Min(340, UIStyle.VirtualWidth - 16);
             float issueHeight = string.IsNullOrEmpty(issue) ? 0 : CuteUI.WrapHeight(issue, w - 50, true) + 8;
             float shownIssue = Mathf.Min(issueHeight, 60);
-            float h = Mathf.Min(UIStyle.VirtualHeight - 34, 42 + 5 * 30 + 28   /* 11/18 저장 단추 대신 자동 저장 줄 · 은샘: 마지막 단추 아래 여백 +8 */ + shownIssue + (shownIssue > 0 ? 8 : 0));
+            float h = Mathf.Min(UIStyle.VirtualHeight - 34, 42 + 6 * 30 + 28   /* 11/18 저장 단추 대신 자동 저장 줄 · 은샘: 마지막 단추 아래 여백 +8 */ + shownIssue + (shownIssue > 0 ? 8 : 0));
             var r = lastWindow = new Rect(Mathf.Round((UIStyle.VirtualWidth - w) / 2), Mathf.Round((UIStyle.VirtualHeight - h) / 2 + 8), w, h);
             CuteUI.Dim(); CuteUI.Window(r); CuteUI.TitlePlate(r.center.x, r.y - 11, "게임 메뉴");
             CuteUI.Keycap(r.xMax - 32 - CuteUI.KeycapWidth("Esc") - 3, r.y - 3, "Esc");
@@ -86,6 +88,8 @@ namespace PocketCaravan
             if (Row(ref y, r, CuteUI.Pic.Speaker, AudioManager.Muted ? "소리 켜기" : "소리 끄기", AudioManager.Muted ? "지금 꺼져 있어요" : "지금 켜져 있어요")) AudioManager.ToggleMute();
             // 11/19 은샘: 전체 화면 ↔ 창 화면 (빌드에서만 바뀐다. 에디터 게임 창은 그대로)
             if (Row(ref y, r, CuteUI.Pic.Menu, FullScreen ? "창 화면으로" : "전체 화면으로", FullScreen ? "지금 전체 화면" : "지금 창 화면")) ToggleScreen();
+            // 11/25 게임 끝내기 (전체 화면에서 끄는 방법이 Alt+F4뿐이었다. 스팀 빌드 검토의 "종료" 항목). 저장하고 끈다
+            if (Row(ref y, r, CuteUI.Pic.Runner, "게임 끝내기", "저장하고 꺼요")) { QuitGame(); return; }
             if (Row(ref y, r, CuteUI.Pic.XMark, confirmNew ? "정말 처음부터?" : "처음부터 시작", confirmNew ? "한 번 더 누르면 지워져요" : "지금 저장을 지워요", false, true))
             {
                 if (confirmNew) { open = false; UIState.Release(this); GameManager.NewGame(); return; }
@@ -97,10 +101,52 @@ namespace PocketCaravan
                 float ago = gm.LastSavedAt < 0f ? -1f : Time.unscaledTime - gm.LastSavedAt;
                 string when = ago < 0f ? "아직 저장 전" : ago < 15f ? "방금 저장됨" : ago < 90f ? $"{Mathf.RoundToInt(ago)}초 전 저장됨" : $"{Mathf.RoundToInt(ago / 60f)}분 전 저장됨";
                 string line = $"진행은 저절로 저장돼요 · {when}";
-                float lw = CuteUI.Width(line, true) + 14f;
-                CuteUI.Icon(CuteUI.Pic.Check, r.center.x - lw / 2f, y - 2, 1, ago >= 0f ? CuteUI.Up : CuteUI.Sub);
-                CuteUI.Label(r.center.x - lw / 2f + 14f, y + 2, line, CuteUI.Sub, true);
+                CuteUI.Icon(CuteUI.Pic.Check, r.x + 16, y - 2, 1, ago >= 0f ? CuteUI.Up : CuteUI.Sub);
+                CuteUI.Label(r.x + 30, y + 2, line, CuteUI.Sub, true);
             }
+            // 11/28 만든 사람들·쓴 자료 (스팀 준비). 단추 줄을 늘리지 않고 저장 줄 오른쪽 끝 작은 글씨로 둔다
+            const string link = "만든 사람들";
+            float kw = CuteUI.Width(link, true);
+            var lb = new Rect(r.xMax - 16 - kw - 4, y - 5, kw + 8, 14);
+            bool lkey = KeyNav.Item(lb, out bool lfocus);
+            bool lhover = lfocus || lb.Contains(Event.current.mousePosition);
+            CuteUI.Label(lb.x + 4, y + 2, link, lhover ? CuteUI.Text : CuteUI.Sub, true);
+            CuteUI.Fill(new Rect(lb.x + 4, y + 8, kw, 1), lhover ? CuteUI.Text : CuteUI.Line);
+            if (CuteUI.Hit(lb, GUIContent.none, GUIStyle.none) || lkey) { credits = true; creditScroll = 0f; Sfx.Play("open"); }
+        }
+
+        /// <summary>11/28 만든 사람들과 쓴 자료. 글은 CreditsText.Sections 한 곳에 있다</summary>
+        void DrawCredits()
+        {
+            float w = Mathf.Min(340, UIStyle.VirtualWidth - 16), h = Mathf.Min(UIStyle.VirtualHeight - 34, 236);
+            var r = lastWindow = new Rect(Mathf.Round((UIStyle.VirtualWidth - w) / 2), Mathf.Round((UIStyle.VirtualHeight - h) / 2 + 8), w, h);
+            CuteUI.Dim(); CuteUI.Window(r); CuteUI.TitlePlate(r.center.x, r.y - 11, "만든 사람들");
+            CuteUI.Keycap(r.xMax - 32 - CuteUI.KeycapWidth("Esc") - 3, r.y - 3, "Esc");
+            if (CuteUI.CloseButton(r.xMax - 32, r.y - 9)) { credits = false; return; }
+            var view = new Rect(r.x + 16, r.y + 20, w - 32, h - 34);
+            float tw = view.width - 8, total = 0f;
+            foreach (var s in CreditsText.Sections) total += 14 + CuteUI.WrapHeight(s.body, tw, true) + 8;
+            creditScroll = TradeLedgerUI.Scroll(view, creditScroll, total);
+            GUI.BeginGroup(view);
+            float y = -creditScroll;
+            foreach (var s in CreditsText.Sections)
+            {
+                CuteUI.Label(0, y + 6, s.title, CuteUI.Text, false, true);
+                y += 14;
+                y += CuteUI.Wrap(0, y, tw, s.body, CuteUI.Sub, true) + 8;
+            }
+            GUI.EndGroup();
+        }
+
+        static void QuitGame()
+        {
+            var gm = GameManager.I;
+            if (gm != null) gm.SaveNow();
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         static bool FullScreen => Screen.fullScreenMode != FullScreenMode.Windowed;
