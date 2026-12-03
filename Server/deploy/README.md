@@ -23,7 +23,9 @@
 3. **IAM 역할** `baribari-ec2`: EC2용 역할을 만들고 `iam-policy.json`을 인라인 정책 `baribari-data`로 붙입니다 (`ACCOUNT_ID` 한 곳, `BUCKET_NAME` 두 곳을 바꿔서). 액세스 키는 만들지 않습니다.
 4. **EC2** `baribari-server`: Ubuntu 24.04 **Arm(64비트)**, `t4g.small`, 스토리지 30GiB gp3, 서울, 위 IAM 역할을 붙입니다. 크레딧은 무제한(Unlimited) 그대로.
    - 키 페어 `baribari-key.pem` (다시 못 받으니 잘 둡니다)
-   - 보안 그룹: 80·443은 모두에게(80은 Caddy 인증서 발급용), 22는 우리 IP에만
+   - 보안 그룹: 80·443은 모두에게, 22는 우리 IP(`/32`)에만
+     - 80은 두 인증서의 발급·갱신에 씁니다. 닫으면 며칠짜리 IP 인증서가 갱신되지 못하고 끝납니다.
+     - 휴대폰 핫스팟처럼 IP가 자주 바뀌면 SSH가 `Connection timed out`으로 끊깁니다. `curl https://checkip.amazonaws.com`으로 지금 IP를 보고 22번 규칙을 그 IP로 고칩니다.
    - 탄력적 IP를 붙입니다
 5. **도메인**: `game.playbaribari.com`의 A 레코드는 탄력적 IP `54.180.225.172`를 가리킵니다. 도메인 인증서는 Caddy가, 예비 IP 인증서는 Certbot이 갱신합니다.
 6. **예산**: Billing → Budgets에서 월 $35 비용 예산, 실제 80%·100%에 메일 알림
@@ -34,8 +36,8 @@
 
 ```
 chmod 400 KEY
-scp -i KEY -r Server/deploy ubuntu@탄력적IP:~/
-ssh -i KEY ubuntu@탄력적IP
+scp -i KEY -r Server/deploy ubuntu@54.180.225.172:~/
+ssh -i KEY ubuntu@54.180.225.172
 ```
 
 아래는 **빈 EC2를 처음 구성할 때** 쓰는 순서입니다. 현재 서울 서버에서 게임 코드만 갱신할 때는 3절부터 진행합니다.
@@ -86,7 +88,9 @@ systemctl list-timers --all snap.certbot.renew.timer
 
 현재 서울 서버에는 기존 서비스 파일의 실행 경로를 바꾸는 `baribari.service.d/node22.conf`가 있습니다. 이 저장소의 서비스 파일도 같은 Node 22 경로를 사용합니다. 실제 적용값은 `systemctl show baribari -p ExecStart -p DropInPaths`로 확인합니다.
 
-`ADMIN_KEY`는 팀 비밀 채널에만 공유하고, 내 컴퓨터 `Server/.dev.vars`에 `ADMIN_KEY="같은 값"`으로 넣어 관리 도구·시험이 씁니다.
+`ADMIN_KEY`는 팀 비밀 채널에만 공유합니다. 관리 도구와 시험은 환경 변수 `ADMIN_KEY`를 먼저 보고, 없으면 내 컴퓨터 `Server/.dev.vars`의 `ADMIN_KEY="값"`을 씁니다.
+
+AWS 서버 키는 옛 Cloudflare 서버 키와 다릅니다. 이전하는 날(5절)까지는 `.dev.vars`에 옛 키를 둡니다. AWS 서버를 볼 때만 PowerShell 창에서 `$env:ADMIN_KEY="AWS 키"`를 먼저 실행합니다(그 창을 닫으면 사라집니다).
 
 ## 3. 배포 (코드를 바꿀 때마다)
 
@@ -95,8 +99,8 @@ systemctl list-timers --all snap.certbot.renew.timer
 ```
 npm ci
 npm run build
-scp -i KEY -r dist package.json package-lock.json ubuntu@탄력적IP:/opt/baribari/
-ssh -i KEY ubuntu@탄력적IP 'export PATH=/opt/baribari-node22/bin:$PATH && cd /opt/baribari && /opt/baribari-node22/bin/npm ci --omit=dev && sudo systemctl restart baribari'
+scp -i KEY -r dist package.json package-lock.json ubuntu@54.180.225.172:/opt/baribari/
+ssh -i KEY ubuntu@54.180.225.172 'export PATH=/opt/baribari-node22/bin:$PATH && cd /opt/baribari && /opt/baribari-node22/bin/npm ci --omit=dev && sudo systemctl restart baribari'
 ```
 
 다시 켜면 접속한 사람은 모두 끊겼다가 게임이 저절로 다시 접속합니다.
@@ -113,10 +117,28 @@ ssh -i KEY ubuntu@탄력적IP 'export PATH=/opt/baribari-node22/bin:$PATH && cd 
 
 ## 5. 데이터 옮기기 (이전하는 날)
 
-1. 공지 → 옛 서버 최종 백업: `npm run admin -- 백업` (지금 `LIVE`는 Cloudflare 주소)
-2. 새 서버에 넣기: `npm run admin -- 되살리기 backups/받은파일.json --server https://도메인` 으로 바뀔 것을 보고, 맞으면 끝에 `--yes`
-3. 확인: `npm run admin -- 계정 --server https://도메인` (기존 계정으로 로그인, 장터 가격 그대로인지)
-4. 옮긴 뒤 고칠 것: `tools/admin.mjs`의 `LIVE`, Unity `NetClient.DefaultAddress`를 새 도메인으로
+옛 Cloudflare 서버의 데이터를 AWS로 옮기고, 옛 주소로 들어오는 옛 빌드를 다리로 새 서버에 보냅니다.
+- 1번 백업부터 4번 다리 배포까지 옛 서버에서 한 플레이는 옮겨지지 않습니다. 그동안 접속하지 말라고 미리 공지합니다.
+- 관리 키는 서버마다 다릅니다. 1번은 `.dev.vars`의 옛 키로 합니다. 1번이 끝나면 `.dev.vars`의 `ADMIN_KEY`를 AWS 키로 바꿉니다.
+
+1. 옛 서버 최종 백업: `npm run admin -- 백업`. 이때 `LIVE`는 아직 Cloudflare 주소입니다.
+2. 새 서버에 넣기: 먼저 `npm run admin -- 되살리기 backups/받은파일.json --똑같이 --server https://game.playbaribari.com`으로 바뀔 내용을 봅니다. 맞으면 같은 명령 끝에 `--yes`를 붙여 다시 실행합니다.
+   - AWS 서버에는 시연 주소를 공유한 뒤 생긴 실제 플레이 데이터가 있습니다.
+   - `--똑같이`는 백업에 없는 계정, 곧 AWS에서 새로 만든 계정도 지웁니다. 그 계정을 남기려면 `--똑같이`를 뺍니다.
+   - 빼더라도 두 서버에 함께 있는 키(같은 이름의 계정, 장터)는 옛 서버 값으로 덮입니다.
+   - `--yes`로 넣기 직전에 관리 도구가 지금 AWS 서버를 `backups/`에 따로 백업합니다.
+3. 확인:
+   - `npm run admin -- 계정 --server https://game.playbaribari.com`
+   - 기존 계정으로 로그인해 봅니다.
+   - 장터 가격이 그대로인지 봅니다.
+4. 옛 주소 다리:
+   - `Server/bridge/wrangler.jsonc`의 `MOVED_TO`를 `wss://game.playbaribari.com/ws`로 고칩니다.
+   - Cloudflare에 로그인된 PC의 `Server/bridge`에서 `npm ci` → `npm run deploy`.
+   - 3번 확인이 끝난 뒤에만 올립니다. 먼저 올리면 옛 빌드 사용자가 데이터를 옮기기 전의 새 서버로 넘어갑니다.
+5. 주소 바꾸기:
+   - `tools/admin.mjs`의 `LIVE`를 `https://game.playbaribari.com`으로 바꿉니다. 끝에 `/ws`를 붙이지 않습니다.
+   - Unity `NetClient.DefaultAddress`를 `wss://game.playbaribari.com/ws`로 바꿉니다.
+   - 새 Unity 빌드에는 `fix/net-address-move`가 들어 있어야 합니다. 이 브랜치가 저장된 옛 주소를 새 주소로 바꿉니다.
 
 백업 파일에는 접속키 해시가 들어 있습니다. 깃에 올리거나 남에게 보내지 않습니다.
 

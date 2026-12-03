@@ -1,3 +1,8 @@
+# Caddy 설정. 놓는 곳: /etc/caddy/Caddyfile → sudo -u caddy caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+# 정식 주소 game.playbaribari.com: 인증서는 Caddy가 받고 갱신한다.
+# 예비 주소 54.180.225.172: Certbot이 받은 IP 인증서를 쓴다. 갱신되면 훅 baribari-caddy가 /etc/caddy/baribari-ip로 복사한다.
+#   IP로 접속하면 SNI가 오지 않으므로 default_sni로 IP 인증서를 고르게 한다.
+# 80번은 두 인증서의 발급·갱신에 쓴다. 나머지 HTTP 요청은 https://54.180.225.172로 보낸다.
 {
 	default_sni 54.180.225.172
 }
