@@ -51,6 +51,8 @@ namespace PocketCaravan
         readonly Dictionary<string, Bubble> bubbles = new Dictionary<string, Bubble>();
         readonly List<string> expired = new List<string>();
         bool typing, toldHowTo;
+        /// <summary>12/05 채팅 칸에 글을 쓰는 중 (개발용 단축키가 글자 입력과 겹치지 않게)</summary>
+        public static bool IsTyping => inst != null && inst.typing;
         readonly NetTextBox box = new NetTextBox(MaxChars);
         int sendFrame = -1;
         float openedAt;

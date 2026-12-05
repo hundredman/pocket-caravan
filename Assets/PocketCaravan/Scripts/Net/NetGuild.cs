@@ -329,11 +329,13 @@ namespace PocketCaravan
 #endif
         }
 
-        /// <summary>초대장 [만국 장터로 출발!]: 걸어서 간다. 길은 길 안내 화살표와 아래 목표 줄이 알려 준다</summary>
+        /// <summary>초대장 [꾸러미 들고 출발!]: 만국 장터 분수 앞으로 순간 이동 (NetGuildWarp). 못 하면 예전처럼 걸어간다 (길 안내 화살표·목표 줄)</summary>
         static void Depart()
         {
             if (inst != null) inst.CloseLetter();
             Sfx.Play("accept");
+            // 12/05 은인: 걸어가지 않고 만국 장터 분수 앞으로 휘리릭 순간 이동 (플레이어들이 자연스럽게 분수 앞에 모이게). 도착 알림은 OnMap이 띄운다
+            if (NetGuildWarp.Go(AtBazaar ? (System.Action)(() => Notify.Event($"분수 앞에 도착! 남쪽 상인회 안뜰의 라일라에게 {Parcel}를 전해요", 5f)) : null)) return;
             Notify.Event(AtBazaar ? $"{Parcel}를 받았다! 남쪽 상인회 안뜰의 라일라에게 전해요"
                 : $"{Parcel}를 받았다! 만국 장터의 라일라에게 배달해요 · 화살표와 아래 '목표' 줄을 따라가요", 5f);
         }
@@ -1490,6 +1492,7 @@ namespace PocketCaravan
             if (!word.StartsWith("상인회")) return false;
             if (!InputReader.DevKeys) { NetChat.System("상인회 초대장은 첫걸음 안내를 마치면 와요"); return true; }
             if (GM == null) return true;
+            if (word.Contains("순간")) { NetGuildWarp.OpenPreview(); return true; }   // 12/05 "/상인회 순간이동": 순간 이동 화면 미리보기
             if (word.Contains("처음"))
             {
                 GM.ClearMemo(StepKey); GM.ClearMemo(WelcomeKey);
