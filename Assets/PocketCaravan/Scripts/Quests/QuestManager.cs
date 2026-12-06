@@ -385,7 +385,7 @@ namespace PocketCaravan
             if (o == null) return;
             var player = GameManager.I.Player;
             if (o.type == ObjectiveType.HaveMoney && player.money >= o.count) NextStep(p);
-            else if (o.type == ObjectiveType.BuyVehicle && o.vehicle != null && (player.vehicle == o.vehicle || player.stowedVehicle == o.vehicle || AtLeast(player.vehicle, o.vehicle) || AtLeast(player.stowedVehicle, o.vehicle))) NextStep(p);
+            else if (o.type == ObjectiveType.BuyVehicle && o.vehicle != null && (player.Owns(o.vehicle) || AtLeast(player.vehicle, o.vehicle) || AtLeast(player.stowedVehicle, o.vehicle) || player.ownedVehicles.Exists(v => AtLeast(v, o.vehicle)))) NextStep(p);
             else if (o.type == ObjectiveType.VisitMap && MapRoot.Current != null && MapRoot.Current.mapId == GoryeoLayout.Resolve(o.targetId)) NextStep(p);
         }
 

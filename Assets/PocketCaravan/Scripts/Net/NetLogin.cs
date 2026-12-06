@@ -135,6 +135,12 @@ namespace PocketCaravan
                 }
                 bool typing = nameBox.Active || keyBox.Active || addressBox.Active;
                 if (InputReader.CancelPressed() || (OPressed() && !typing)) CloseGame();
+                else if (Online && !typing)
+                {   // 12/06 ←→ 탭 바꾸기 · 순위표 탭에서는 ↑↓로 판 바꾸기
+                    var mv = InputReader.MovePressed();
+                    if (mv.x != 0) SetOnlineTab(onlineTab == 0 ? 1 : 0);
+                    else if (mv.y != 0 && onlineTab == 1) NetScores.CycleBoard(-mv.y);
+                }
                 return;
             }
             bool want = OPressed() || openRequested;   // 11/08 오른쪽 위 접속 알약을 눌러도 연다
@@ -143,14 +149,27 @@ namespace PocketCaravan
             if (GameManager.I != null && GameManager.I.IsTravelling) return;
             panel = Panel.Game;
             UIState.Blocking = true;
+            SetOnlineTab(requestedTab, true); requestedTab = 0;
             note = null;
             if (!Online) Focus(nameBox.Text.Trim().Length == 0 ? nameBox : null);
             Sfx.Play("open", .5f);
         }
 
         static bool openRequested;
-        /// <summary>11/08 온라인 창 열기 (O와 같다): 오른쪽 위 접속 알약을 누르면 부른다</summary>
-        public static void OpenGame() => openRequested = true;
+        static int requestedTab;
+        /// <summary>11/08 온라인 창 열기 (O와 같다): 오른쪽 위 접속 알약을 누르면 부른다. 12/06 tab 1이면 순위표 탭으로 연다 (/순위 · 짐 쌓기 순위표 단추)</summary>
+        public static void OpenGame(int tab = 0) { openRequested = true; requestedTab = tab; }
+
+        /// <summary>12/06 Sam "온라인 창 묶기": 온라인 창 안의 탭 (0 접속 · 1 순위표). 순위표는 따로 뜨던 창 대신 이 안에 그린다</summary>
+        int onlineTab;
+        void SetOnlineTab(int t, bool quiet = false)
+        {
+            if (t == 1 && !NetScores.Ready) { if (!quiet) Sfx.Play("deny", .4f); t = 0; }
+            if (t == onlineTab && !quiet) return;
+            onlineTab = t;
+            if (t == 1) NetScores.Request();
+            if (!quiet) Sfx.Play("open", .3f);
+        }
 
         void CloseGame()
         {
@@ -553,13 +572,23 @@ void DrawGame()
             light = false;
             GUI.depth = -11;
             CuteUI.Dim();
-            float w = 320, h = Online ? 224 : 36 + FormHeight;
+            float w = 320, h = Online ? 258 : 36 + FormHeight;   // 12/06 탭 줄만큼 높게
             var r = new Rect(Mathf.Round((UIStyle.VirtualWidth - w) / 2f), Mathf.Round((UIStyle.VirtualHeight - h) / 2f + 6), w, h);
             CuteUI.Window(r);
             CuteUI.TitlePlate(r.center.x, r.y - 11, "온라인");
             if (CuteUI.CloseButton(r.xMax - 16f, r.y - 8f)) { CloseGame(); return; }   // 11/08 마우스로 닫기
             float x = r.x + 18, fw = w - 36, y = r.y + 22;
             if (!Online) { DrawForm(x, y, fw, false); return; }
+
+            // 12/06 Sam: 탭 두 개 (접속 · 순위표). "순위표 보기"로 이 창을 닫고 따로 열던 것을 이 안으로
+            var content = new Rect(r.x + 12, r.y + 44, w - 24, h - 44 - 12);
+            CuteUI.Box(content, 7, CuteUI.Paper, CuteUI.Ink);
+            float tabX = content.x + 6;
+            if (CuteUI.Tab(tabX, content.y, "접속", CuteUI.Pic.People, onlineTab == 0, out float tab0) && onlineTab != 0) SetOnlineTab(0);
+            tabX += tab0 + 3;
+            if (NetScores.Ready && CuteUI.Tab(tabX, content.y, "순위표", CuteUI.Pic.Star4, onlineTab == 1, out float tab1) && onlineTab != 1) SetOnlineTab(1);
+            if (onlineTab == 1) { NetScores.DrawPanel(new Rect(content.x + 6, content.y + 8, content.width - 12, content.height - 12)); return; }
+            x = content.x + 8; fw = content.width - 16; y = content.y + 8;
 
             var net = Net;
             // 내 이름 카드: 초상 + 이름(아이디) + 계정/손님
@@ -580,10 +609,8 @@ void DrawGame()
             y += 14;
             CuteUI.Label(x, y + 6, "공유 장터: 리알토 · 개경 · 비르카 · 제다", CuteUI.Sub, true);
             y += 20;
-            // 11/07 순위표: 온라인 창을 닫고 연다
-            float hw = (fw - 8) / 2;
-            if (CuteUI.Button(new Rect(x, y, hw, 20), "순위표 보기", CuteUI.Pic.Star4)) { CloseGame(); NetScores.Open(); }
-            if (CuteUI.Button(new Rect(x + hw + 8, y, hw, 20), "채팅하기", CuteUI.Pic.People)) { CloseGame(); NetChat.OpenInput(); }   // 11/08 Enter 말고 마우스로도
+            // 11/07 순위표 단추 → 12/06 순위표 탭으로 옮김
+            if (CuteUI.Button(new Rect(x, y, fw, 20), "채팅하기", CuteUI.Pic.People)) { CloseGame(); NetChat.OpenInput(); }   // 11/08 Enter 말고 마우스로도
             y += 28;
             // 11/18 희귀품 · 칭호 (미니게임 보상)
             // 12/06 희귀품은 소지품(I) 희귀품 탭, 칭호는 칭호 고르기 창 (Tab 상태 칸의 "칭호" 단추와 같은 창)

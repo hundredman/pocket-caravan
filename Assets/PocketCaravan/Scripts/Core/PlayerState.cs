@@ -24,8 +24,24 @@ namespace PocketCaravan
             stallTown = null; stallStock.Clear(); stallEarned = 0; stallSold = 0; stallRushDay = -1;
         }
         public VehicleData vehicle;
-        /// <summary>11/17 V로 넣어 둔 운반 수단 (넣어 두면 vehicle은 등짐). 다시 V를 누르면 꺼낸다. 새 수단을 사면 비운다</summary>
+        /// <summary>11/17 V로 넣어 둔 운반 수단 (넣어 두면 vehicle은 등짐). 12/06부터는 "마지막으로 내린 수단" (옛 빌드가 읽는 저장 칸 호환)</summary>
         public VehicleData stowedVehicle;
+        /// <summary>12/06 Sam "산 탈것을 원하는 대로 골라 쓰게": 산 운반 수단 전부 (등짐 빼고). 새로 사도 예전 것은 남는다. 소지품(I) 창에서 고른다 (VehicleStow)</summary>
+        public readonly List<VehicleData> ownedVehicles = new List<VehicleData>();
+
+        static bool IsWalk(VehicleData v) => v == null || v.id == "walk";
+        /// <summary>12/06 가진 수단인가 (등짐은 늘 가진 것)</summary>
+        public bool Owns(VehicleData v) => IsWalk(v) || vehicle == v || stowedVehicle == v || ownedVehicles.Contains(v);
+        /// <summary>12/06 산 수단을 차고 목록에 넣는다</summary>
+        public void Own(VehicleData v) { if (!IsWalk(v) && !ownedVehicles.Contains(v)) ownedVehicles.Add(v); }
+        /// <summary>12/06 가진 수단 중 가장 큰 짐 한도 (다음 목표·수첩 단계 표시용)</summary>
+        public float BestOwnedCapacity()
+        {
+            float best = vehicle != null ? vehicle.capacity : 0f;
+            if (stowedVehicle != null) best = Mathf.Max(best, stowedVehicle.capacity);
+            foreach (var v in ownedVehicles) if (v != null) best = Mathf.Max(best, v.capacity);
+            return best;
+        }
         public OriginData origin;
         public readonly Inventory cargo = new Inventory();
         public readonly TradeLedger ledger = new TradeLedger();

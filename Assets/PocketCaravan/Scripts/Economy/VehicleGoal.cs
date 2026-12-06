@@ -18,7 +18,7 @@ namespace PocketCaravan
         public static VehicleData Next(PlayerState p, GameDatabase db)
         {
             if (p == null || db == null) return null;
-            float have = Mathf.Max(p.vehicle != null ? p.vehicle.capacity : 0f, p.stowedVehicle != null ? p.stowedVehicle.capacity : 0f);
+            float have = p.BestOwnedCapacity();
             string origin = p.origin != null ? p.origin.id : "";
             VehicleData best = null;
             foreach (var v in db.vehicles)
