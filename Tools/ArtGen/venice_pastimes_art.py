@@ -1,0 +1,372 @@
+"""베네치아 놀이 창 그림 (2026-12-06): 다리 위 밀어내기, 과녁 석궁.
+
+배경은 이미 있는 베네치아 그림(venice_houses.png 운하 집, venice_atlas.png 곤돌라·깃발·갈대)을 한 장에 모아 굽는다.
+사람은 Art/Characters의 베네치아 동물 그림을 그대로 옮긴다. 새로 찍는 것은 과녁·석궁 화살·물보라뿐이다.
+결과: Assets/PocketCaravan/Resources/Venice/Pastimes/*.png (창에서는 2배로 그린다. 놀이 칸 352x132 = 176x66)
+
+    python Tools/ArtGen/venice_pastimes_art.py
+"""
+import json
+import os
+import random
+import uuid
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "Assets", "PocketCaravan"))
+OUT = os.path.join(ROOT, "Resources", "Venice", "Pastimes")
+CHARS = os.path.join(ROOT, "Art", "Characters")
+W, H = 176, 66
+INK = (58, 40, 36, 255)
+
+HOUSES = Image.open(os.path.join(HERE, "venice_houses.png")).convert("RGBA")
+HOUSE_CELLS = json.load(open(os.path.join(HERE, "venice_houses.json")))
+ATLAS = Image.open(os.path.join(HERE, "venice_atlas.png")).convert("RGBA")
+ATLAS_CELLS = json.load(open(os.path.join(HERE, "venice_atlas.json")))
+
+
+def cell(sheet, cells, name):
+    x, y, w, h = cells[name]
+    im = sheet.crop((x * 16, y * 16, (x + w) * 16, (y + h) * 16))
+    bb = im.getbbox()
+    return im.crop(bb) if bb else im
+
+
+def house(name):
+    return cell(HOUSES, HOUSE_CELLS, name)
+
+
+def atlas(name):
+    return cell(ATLAS, ATLAS_CELLS, name)
+
+
+def gradient(im, top, bottom, y0, y1, bands=6):
+    d = ImageDraw.Draw(im)
+    for i in range(bands):
+        t = i / (bands - 1)
+        c = tuple(round(top[k] + (bottom[k] - top[k]) * t) for k in range(3)) + (255,)
+        d.rectangle([0, y0 + i * (y1 - y0) // bands, W, y0 + (i + 1) * (y1 - y0) // bands], fill=c)
+
+
+def fade(sp, amount, tint):
+    sp = sp.copy()
+    px = sp.load()
+    for y in range(sp.height):
+        for x in range(sp.width):
+            r, g, b, a = px[x, y]
+            if a:
+                px[x, y] = (round(r + (tint[0] - r) * amount), round(g + (tint[1] - g) * amount), round(b + (tint[2] - b) * amount), a)
+    return sp
+
+
+def put(im, sp, x, bottom):
+    im.alpha_composite(sp, (int(x), int(bottom - sp.height)))
+
+
+def water(im, y0, y1, seed, deep=(62, 120, 146), light=(98, 160, 178)):
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, y0, W, y1], fill=deep + (255,))
+    d.rectangle([0, y0, W, y0], fill=(44, 92, 116, 255))
+    rnd = random.Random(seed)
+    for _ in range(60):
+        x, y = rnd.randrange(W), rnd.randrange(y0 + 2, y1)
+        d.rectangle([x, y, x + rnd.choice([2, 3, 4]), y], fill=light + (255,))
+
+
+# ---------------- 다리 위 밀어내기 ----------------
+
+def bg_bridge():
+    im = Image.new("RGBA", (W, H))
+    gradient(im, (196, 222, 236), (236, 228, 206), 0, 24)
+    # 운하 건너편 집들 (꼭대기는 창 밖으로 잘린다)
+    row = ["house_tall_ochre", "narrow_tall_rose", "house_tall_sage", "narrow_tall_salmon", "house_tall_cream",
+           "narrow_tall_sky", "house_tall_brick", "narrow_tall_ochre"]
+    x = -6
+    for i, n in enumerate(row):
+        sp = fade(house(n), .22, (214, 226, 230))
+        put(im, sp, x, 42)
+        x += sp.width - 1
+    d = ImageDraw.Draw(im)
+    # 다리: 난간 없는 돌다리 (옛 다리 싸움 다리처럼). 위가 걷는 면, 몸통 가운데 아치
+    deck, wl = 36, 48
+    d.rectangle([0, 43, W, H], fill=(62, 120, 146, 255))
+    water(im, wl, H, 7)
+    stone, hi, mid, lo = (214, 202, 180, 255), (238, 230, 212, 255), (196, 182, 160, 255), (150, 136, 116, 255)
+    d.rectangle([0, deck, W, wl - 1], fill=mid)
+    d.rectangle([0, deck, W, deck + 3], fill=stone)
+    d.rectangle([0, deck, W, deck], fill=hi)
+    d.rectangle([0, deck + 4, W, deck + 4], fill=lo)
+    for y in range(deck + 7, wl - 1, 4):                # 돌 줄눈
+        for x in range((y // 4 % 2) * 6, W, 12):
+            d.rectangle([x, y, x + 1, y], fill=lo)
+    cx = W // 2
+    d.ellipse([cx - 28, deck + 7, cx + 28, wl + 18], fill=lo)          # 아치 테두리
+    d.ellipse([cx - 25, deck + 9, cx + 25, wl + 18], fill=(36, 72, 92, 255))
+    d.rectangle([0, wl, W, wl], fill=(44, 92, 116, 255))
+    water(im, wl + 1, H, 9)
+    # 아치 그늘이 물에 비친다
+    for y in range(wl + 1, wl + 8, 2):
+        w_ = 22 - (y - wl) * 2
+        d.rectangle([cx - w_, y, cx + w_, y], fill=(48, 96, 120, 255))
+    for x in range(4, W, 12):
+        d.point((x, deck + 2), fill=mid)
+    # 가운데 흰 발자국 표시 둘 (두 편이 맞서는 자리)
+    for fx in (cx - 9, cx + 7):
+        d.rectangle([fx, deck + 1, fx + 2, deck + 1], fill=(250, 248, 240, 255))
+    # 물에 선 말뚝
+    for px_ in (10, 160):
+        d.rectangle([px_, wl - 2, px_ + 2, H - 6], fill=(120, 84, 60, 255))
+        d.rectangle([px_, wl - 2, px_ + 2, wl - 1], fill=(214, 84, 72, 255))
+    return im
+
+
+def boat():
+    return atlas("gondola")
+
+
+def splash(k):
+    """물보라 (0~2)"""
+    im = Image.new("RGBA", (20, 12))
+    d = ImageDraw.Draw(im)
+    w = (255, 255, 255, 255)
+    b = (180, 220, 236, 255)
+    if k == 0:
+        d.rectangle([7, 8, 12, 11], fill=b); d.rectangle([9, 5, 10, 7], fill=w)
+    elif k == 1:
+        d.rectangle([3, 9, 16, 11], fill=b); d.rectangle([5, 4, 6, 8], fill=w); d.rectangle([13, 4, 14, 8], fill=w); d.rectangle([9, 1, 10, 6], fill=w)
+    else:
+        d.rectangle([1, 10, 18, 11], fill=b); d.point((2, 7), fill=w); d.point((17, 7), fill=w); d.point((6, 5), fill=w); d.point((13, 5), fill=w)
+    return im
+
+
+# ---------------- 과녁 석궁 ----------------
+
+def bg_target():
+    im = Image.new("RGBA", (W, H))
+    gradient(im, (176, 214, 236), (230, 236, 226), 0, 18)
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 18, W, 21], fill=(92, 150, 182, 255))          # 먼바다
+    d.rectangle([0, 18, W, 18], fill=(150, 196, 214, 255))
+    # 모래톱과 풀
+    d.rectangle([0, 22, W, H], fill=(226, 206, 160, 255))
+    d.polygon([(0, 22), (40, 20), (80, 23), (120, 20), (176, 22), (176, 26), (0, 26)], fill=(206, 186, 138, 255))
+    rnd = random.Random(3)
+    for _ in range(90):
+        x, y = rnd.randrange(W), rnd.randrange(26, H)
+        d.rectangle([x, y, x + rnd.choice([1, 2]), y], fill=(204, 182, 132, 255) if rnd.random() < .6 else (240, 226, 190, 255))
+    # 과녁까지 다져진 길 (멀어질수록 좁다)
+    cx = 104
+    d.polygon([(cx - 4, 24), (cx + 4, 24), (cx + 40, H), (cx - 40, H)], fill=(214, 192, 146, 255))
+    # 둘레 풀숲 (기존 갈대·풀 그림)
+    reed = atlas("reeds_tall")
+    tuft = atlas("tuft")
+    for x, b in ((4, 44), (34, 30), (150, 33), (62, 27)):
+        put(im, fade(reed, .25 if b < 35 else 0, (226, 230, 214)), x, b)
+    for x, b in ((18, 60), (140, 62), (80, 33), (120, 30)):
+        put(im, tuft, x, b)
+    # 멀리 작은 집 두 채 (산 에라스모 둑)
+    for n, x in (("narrow_cream", 8), ("narrow_rose", 22)):
+        sp = house(n).resize((house(n).width // 2, house(n).height // 2), Image.NEAREST)
+        put(im, fade(sp, .35, (214, 226, 230)), x, 25)
+    return im
+
+
+def target():
+    """짚 과녁 (기둥 위 둥근 표적). 22x26"""
+    im = Image.new("RGBA", (22, 26))
+    d = ImageDraw.Draw(im)
+    d.rectangle([9, 18, 12, 25], fill=(120, 84, 60, 255))
+    d.rectangle([4, 24, 17, 25], fill=(96, 66, 48, 255))
+    d.ellipse([0, 0, 21, 21], fill=INK)
+    d.ellipse([1, 1, 20, 20], fill=(236, 220, 170, 255))
+    d.ellipse([4, 4, 17, 17], fill=(64, 104, 150, 255))
+    d.ellipse([7, 7, 14, 14], fill=(214, 84, 72, 255))
+    d.ellipse([9, 9, 12, 12], fill=(246, 196, 72, 255))
+    return im
+
+
+def bolt_stuck():
+    im = Image.new("RGBA", (5, 5))
+    d = ImageDraw.Draw(im)
+    d.rectangle([1, 1, 3, 3], fill=INK)
+    d.point((2, 2), fill=(240, 236, 220, 255))
+    return im
+
+
+def flag(k):
+    """바람 깃발: 0=처짐, 1=반쯤, 2=펄럭(왼쪽→오른쪽으로 날림). 왼쪽 바람은 뒤집어 그린다"""
+    im = Image.new("RGBA", (14, 20))
+    d = ImageDraw.Draw(im)
+    d.rectangle([1, 0, 1, 19], fill=(120, 84, 60, 255))
+    red = (214, 84, 72, 255)
+    gold = (246, 196, 72, 255)
+    if k == 0:
+        d.rectangle([2, 1, 3, 8], fill=red); d.point((2, 9), fill=gold)
+    elif k == 1:
+        d.polygon([(2, 1), (8, 4), (8, 6), (2, 8)], fill=red); d.point((7, 5), fill=gold)
+    else:
+        d.polygon([(2, 1), (13, 2), (11, 4), (13, 6), (2, 6)], fill=red); d.point((6, 3), fill=gold)
+    return im
+
+
+def crossbow():
+    """뒤에서 본 석궁 (어깨에 올린 모습). 14x8"""
+    im = Image.new("RGBA", (14, 8))
+    d = ImageDraw.Draw(im)
+    wood, dark = (150, 108, 66, 255), (96, 66, 48, 255)
+    d.line([(0, 3), (6, 1), (7, 1), (13, 3)], fill=INK, width=1)       # 활
+    d.rectangle([6, 1, 7, 7], fill=wood)                              # 몸통
+    d.rectangle([6, 6, 7, 7], fill=dark)
+    d.point((6, 0), fill=(200, 200, 200, 255))                       # 화살 끝
+    return im
+
+
+# ---------------- 사람 ----------------
+
+PEOPLE = ["venice_fisher_tall", "venice_sailor_tall", "venice_porter_tall", "venice_boatwright_tall",
+          "venice_gondolier_tall", "venice_lady_tall", "venice_child_tall", "venice_merchant_tall",
+          "venice_noble_tall", "venice_guard_tall", "venice_musician_tall", "venice_baker_tall"]
+
+
+def people():
+    folder = os.path.join(OUT, "People")
+    os.makedirs(folder, exist_ok=True)
+    for n in PEOPLE:
+        for f in ("d0", "d1", "l0", "l1", "r0", "r1"):
+            src = os.path.join(CHARS, f"{n}_{f}.png")
+            if os.path.exists(src):
+                save(os.path.join("People", f"{n.replace('venice_', '').replace('_tall', '')}_{f}"), Image.open(src).convert("RGBA"))
+
+
+def save(name, im):
+    path = os.path.join(OUT, name + ".png")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    im.save(path)
+    meta = path + ".meta"
+    if not os.path.exists(meta):
+        open(meta, "w").write(META.format(guid=uuid.uuid4().hex))
+
+
+META = """fileFormatVersion: 2
+guid: {guid}
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {{}}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 1
+  spriteExtrude: 1
+  spriteMeshType: 0
+  alignment: 0
+  spritePivot: {{x: 0.5, y: 0.5}}
+  spritePixelsToUnits: 16
+  spriteBorder: {{x: 0, y: 0, z: 0, w: 0}}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaAsSRGB: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites: []
+    outline: []
+    customData:
+    physicsShape: []
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable: {{}}
+  mipmapLimitGroupName:
+  pSDRemoveMatte: 0
+  userData:
+  assetBundleName:
+  assetBundleVariant:
+"""
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    save("bg_bridge", bg_bridge())
+    save("boat", boat())
+    for k in range(3):
+        save(f"splash_{k}", splash(k))
+    save("bg_target", bg_target())
+    save("target", target())
+    save("bolt_stuck", bolt_stuck())
+    for k in range(3):
+        save(f"flag_{k}", flag(k))
+    save("crossbow", crossbow())
+    people()
+    print("ok", OUT)
+
+
+if __name__ == "__main__":
+    main()

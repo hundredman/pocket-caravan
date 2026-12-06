@@ -1,0 +1,377 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using G = PocketCaravan.GoryeoPastimes;
+
+namespace PocketCaravan
+{
+    /// <summary>
+    /// 베네치아 전통 놀이 2개 (2026-12-06, 은샘: 문명별 놀이 수를 맞춘다. 베네치아가 3개로 가장 적었다).
+    /// 무대(배경·내 캐릭터·가루·준비·별)는 고려 놀이 무대(GoryeoPastimes.Stage)를 같이 쓰고, 그림만 Resources/Venice/Pastimes에서 읽는다
+    /// (만드는 도구 Tools/ArtGen/venice_pastimes_art.py). 참가비 없음 · Esc는 손해 없이 닫힘 · 보상은 하루 한 번 소액 · 최고 기록은 남는다.
+    /// 1) 다리 위 밀어내기 (리알토): 옛 베네치아 두 편(카스텔라니·니콜로티)의 다리 싸움을 주먹 없이 밀어내기로.
+    ///    ←→를 번갈아 눌러 밀고, 상대가 몸을 낮추면 손을 멈춘다(그때 밀면 상대가 비켜서 내가 휘청). 셋을 운하에 빠뜨린다.
+    /// 2) 과녁 석궁 (산 에라스모): 1299년 리도에 생긴 과녁터처럼 둑의 과녁에 다섯 발. 깃발로 바람을 읽고 ←→로 겨눠 Space.
+    ///    겨눈 곳만 보이고, 바람에 밀려 맞을 자리는 보이지 않는다.
+    /// 시작: 다리 위 조선공, 과녁터 경비에게 말을 걸면 시작한다. 저장: 공용 메모 "venice:pastime:이름:day" · ":best".
+    /// 근거·출처: 놀이 후보 문서(https://claude.ai/artifact/8dWgAWedwx8ohEkxgW5nT3).
+    /// </summary>
+    public static class VenicePastimes
+    {
+        static readonly RegionMemo Memo = new RegionMemo("venice:pastime:");
+        public static bool DoneToday(string id) => Memo.DoneToday($"{id}:day");
+        static void MarkToday(string id) => Memo.MarkToday($"{id}:day");
+        public static int Best(string id) => Mathf.RoundToInt(Memo.Get($"{id}:best", 0f));
+        static bool SetBest(string id, int score) { if (score <= Best(id)) return false; Memo.Set($"{id}:best", score); return true; }
+
+        static readonly Dictionary<string, Sprite> art = new Dictionary<string, Sprite>();
+        static Sprite V(string name)
+        {
+            if (!art.TryGetValue(name, out var sp) || sp == null) art[name] = sp = Resources.Load<Sprite>("Venice/Pastimes/" + name);
+            return sp;
+        }
+        /// <summary>베네치아 그림을 2배로. x는 가운데, bottom은 발밑</summary>
+        static void Pic(string name, float x, float bottom, bool flipX = false, float scale = 2f) => G.Put(V(name), x, bottom, scale, flipX);
+        /// <summary>사람 그림의 위쪽만 (배에 앉은 사람·물에서 머리만 내민 사람)</summary>
+        static void Upper(string name, float x, float bottom, float keep, bool flipX = false)
+        {
+            var sp = V(name); if (sp == null) return;
+            float w = sp.rect.width * 2f, h = sp.rect.height * 2f * keep;
+            CuteUI.Sprite(sp, new Rect(Mathf.Round(x - w / 2f + G.ox), Mathf.Round(bottom - h + G.oy), w, Mathf.Round(h)), new Rect(0, 1f - keep, 1, keep), flipX);
+        }
+
+        static readonly Color32 Water = new Color32(62, 120, 146, 255), Foam = new Color32(236, 246, 250, 255), Red = new Color32(214, 84, 72, 255),
+            Gold = new Color32(246, 196, 72, 255), Sand = new Color32(226, 206, 160, 255), Ink = new Color32(58, 40, 36, 255);
+
+        /// <summary>베네치아 무대: 그림 자리만 바꾼다</summary>
+        public abstract class Stage : G.Stage
+        {
+            protected override Sprite BgSprite(string bg) => V(bg);
+            public override string MapSprite => "";
+            /// <summary>맵에 세울 사람 (Resources/Venice/Pastimes/People/…)</summary>
+            public abstract string MapPerson { get; }
+            protected static readonly string[] Cheers = { "브라보!", "밀어!", "좋아!", "오!" };
+        }
+
+        // ---------------- 1) 다리 위 밀어내기 ----------------
+
+        public class BridgePush : Stage
+        {
+            public override string Id => "bridge";
+            public override string DisplayName => "다리 위 조선공";
+            public override string ActionVerb => "말 걸기";
+            public override string Title => "다리 위 밀어내기";
+            public override string Where => "리알토 운하 다리";
+            public override string Hint => "←와 →를 번갈아 눌러 밀어붙여요. 상대가 몸을 낮추면 손을 멈춰요. 세 사람을 운하에 빠뜨리면 이겨요.";
+            public override string MapPerson => "People/boatwright_d0";
+            protected override string Greeter => "다리 위 조선공";
+            protected override string Greeting => "니콜로티 어부들이 또 다리를 막았어요.\n우리 편으로 한판 밀어 볼래요? 주먹은 안 써요. 물에 빠뜨리면 이겨요.";
+
+            const int Rounds = 3;
+            static readonly string[] Foes = { "fisher", "sailor", "porter" };
+            static readonly string[] FoeNames = { "니콜로티 어부", "니콜로티 뱃사람", "니콜로티 짐꾼" };
+            static readonly float[] FoeForce = { .16f, .22f, .28f };    // 상대가 미는 힘 (초당)
+            const float Push = .052f, RoundTime = 14f;
+            enum Mode { Push, Crouch, Dodge, Open, Fall }
+            Mode mode; float modeT, p, roundT, stumble, fallT, pushAnim; int round, wins, last; bool meFell, roundOver;
+            float autoNext;
+#pragma warning disable 0649
+            bool autoForTest;   // 자동 플레이 확인용 (에디터 점검 도구가 켠다)
+#pragma warning restore 0649
+            protected override string Status => round < Rounds ? $"{round + 1}번째 상대: {FoeNames[round]} · 이김 {wins} · 최고 {Best(Id)}" : $"이김 {wins} · 최고 {Best(Id)}";
+            protected override void Begin() { Fresh(); round = wins = 0; last = 0; NewRound(); }
+            void NewRound() { p = 0f; roundT = 0f; stumble = fallT = pushAnim = 0f; roundOver = false; meFell = false; SetMode(Mode.Push); }
+            void SetMode(Mode m)
+            {
+                mode = m;
+                modeT = m == Mode.Push ? UnityEngine.Random.Range(1.1f, 2.3f) - round * .15f : m == Mode.Crouch ? .5f - round * .05f : m == Mode.Dodge ? .55f : m == Mode.Open ? .6f : 1.2f;
+            }
+            int Pressed()
+            {
+                if (autoForTest)
+                {
+                    if (Time.unscaledTime < autoNext || mode == Mode.Crouch || mode == Mode.Dodge) return 0;
+                    autoNext = Time.unscaledTime + UnityEngine.Random.Range(.07f, .12f);
+                    return last == 1 ? -1 : 1;
+                }
+                return InputReader.MovePressed().x;
+            }
+            protected override void Tick(float dt)
+            {
+                stumble = Mathf.Max(0f, stumble - dt * 2.5f); pushAnim = Mathf.Max(0f, pushAnim - dt * 6f);
+                if (!Playing) return;
+                if (mode == Mode.Fall)
+                {
+                    fallT += dt;
+                    if (fallT >= 1.3f) { round++; if (round >= Rounds) End(); else NewRound(); }
+                    return;
+                }
+                roundT += dt; modeT -= dt;
+                int key = Pressed();
+                if (key != 0)
+                {
+                    if (mode == Mode.Dodge)
+                    {   // 상대가 비켜선 자리를 밀어 버렸다: 앞으로 휘청
+                        p -= .2f; stumble = 1f; Shake(.8f); Sfx.Play("bump", .5f);
+                        Pop("휘청!", new Vector2(Contact - 20, Feet - 64), CuteUI.Down);
+                        SetMode(Mode.Push);
+                    }
+                    else if (key == last) { p -= .015f; Pop("헛디딤", new Vector2(Contact - 16, Feet - 60), CuteUI.Down); last = 0; }
+                    else { p += mode == Mode.Open ? Push * 2.2f : Push; pushAnim = 1f; last = key; Sfx.Play("step", .25f); }
+                }
+                if (mode == Mode.Push) p -= FoeForce[round] * dt;
+                if (modeT <= 0f)
+                {
+                    if (mode == Mode.Push) SetMode(UnityEngine.Random.value < .65f ? Mode.Crouch : Mode.Push);
+                    else if (mode == Mode.Crouch) { SetMode(Mode.Dodge); Burst(Contact + 14, Feet - 2, 5, new Color32(214, 202, 180, 255), 40f, 20f); }
+                    else if (mode == Mode.Dodge) { SetMode(Mode.Open); Pop("기우뚱", new Vector2(Contact + 20, Feet - 64), CuteUI.Up); }
+                    else SetMode(Mode.Push);
+                }
+                if (p >= 1f || p <= -1f || roundT >= RoundTime)
+                {
+                    meFell = p <= -1f;
+                    bool won = p >= 1f;
+                    if (won) { wins++; Cheer(1.4f); Confetti(Contact + 30, Feet - 40); Pop(Cheers[UnityEngine.Random.Range(0, Cheers.Length)], new Vector2(W / 2f, 26), CuteUI.Up); }
+                    else if (meFell) Pop("풍덩…", new Vector2(W / 2f, 26), CuteUI.Down);
+                    else Pop("무승부", new Vector2(W / 2f, 26), CuteUI.Text);
+                    p = Mathf.Clamp(p, -1f, 1f);
+                    if (won || meFell) Sfx.Play("drop", .6f);
+                    roundOver = won || meFell;
+                    mode = Mode.Fall; fallT = 0f;
+                }
+            }
+            void End()
+            {
+                bool rec = SetBest(Id, wins); grade = wins;
+                Finale(W / 2f, 40f);
+                int coins = wins * 8 + (wins >= 3 ? 6 : 0);
+                if (coins > 0 && !DoneToday(Id)) { GameManager.I.Player.money += coins; MarkToday(Id); result = $"세 판 중 {wins}판 이겼다! 카스텔라니 편이 {coins}냥을 모아 줬다."; Sfx.Play("levelup", .6f); }
+                else if (coins > 0) result = $"세 판 중 {wins}판 이겼다! (오늘 상은 이미 받았다)";
+                else result = "세 판 다 졌다… 다리 위는 만만하지 않다.";
+                if (rec) result += " 최고 기록!";
+            }
+            float Contact => W / 2f + p * 104f;
+            protected override void Draw(Rect r)
+            {
+                Backdrop(r, "bg_bridge");
+                float deck = H - 60f;   // 다리 걷는 면 (배경 36줄 × 2)
+                bool falling = mode == Mode.Fall && roundOver;
+                // 나와 상대
+                float meX = Contact - 15f - stumble * 6f, foeX = Contact + 15f;
+                float crouch = mode == Mode.Crouch ? 3f : mode == Mode.Dodge ? 2f : 0f;
+                string foe = Foes[Mathf.Min(round, Rounds - 1)];
+                bool step = pushAnim > .5f || (mode == Mode.Push && G.Blink(0) && Playing && !finished);
+                if (falling && !meFell) DrawFall(foe + "_l0", foeX + 10f, deck, true); else if (!finished) { G.Shadow(foeX, deck - 2, 22); Pic($"People/{foe}_l{(step ? 1 : 0)}", foeX + (mode == Mode.Dodge ? 8f : 0f), deck + crouch); }
+                if (falling && meFell) DrawFallMe(meX - 10f, deck); else Me(meX, deck, step);
+                // 앞쪽 운하의 곤돌라 두 척과 구경꾼
+                Boat(70f, 0, false); Boat(W - 70f, 2, true);
+                Overlay();
+                if (Playing && !finished) CuteUI.Keycap(W - 60, 4, "← →");
+            }
+            static readonly string[] Fans = { "People/lady_d0", "People/merchant_d0", "People/child_d0", "People/gondolier_d0" };
+            void Boat(float x, int i, bool flip)
+            {
+                float bob = Mathf.Round(Mathf.Sin(Time.unscaledTime * 2f + i) * 1.5f);
+                for (int k = 0; k < 2; k++)
+                {
+                    float hop = Cheering && G.Blink(i + k) ? 4f : 0f;
+                    Upper(Fans[i + k], x - 20 + k * 34, H - 14 + bob - hop, .62f, flip);
+                }
+                Pic("boat", x, H + 4 + bob, flip);
+            }
+            /// <summary>상대가 다리 앞쪽으로 넘어져 물에 빠진다 (넘어짐 → 물보라 → 머리만 내밀고 투덜)</summary>
+            void DrawFall(string sprite, float x, float deck, bool flip)
+            {
+                float k = Mathf.Clamp01(fallT / .45f);
+                if (fallT < .45f) { Pic("People/" + sprite, x + k * 8f, deck + k * k * 44f, false); return; }
+                float s = fallT - .45f;
+                Pic("splash_" + Mathf.Min(2, (int)(s / .12f)), x + 8f, deck + 50f);
+                if (s > .3f) Upper("People/" + sprite, x + 8f, deck + 48f, .45f, flip);
+            }
+            void DrawFallMe(float x, float deck)
+            {
+                float k = Mathf.Clamp01(fallT / .45f);
+                if (fallT < .45f) { Me(x - k * 8f, deck + k * k * 44f, true, true); return; }
+                float s = fallT - .45f;
+                Pic("splash_" + Mathf.Min(2, (int)(s / .12f)), x - 8f, deck + 50f);
+            }
+        }
+
+        // ---------------- 2) 과녁 석궁 ----------------
+
+        public class Crossbow : Stage
+        {
+            public override string Id => "crossbow";
+            public override string DisplayName => "과녁터 경비";
+            public override string ActionVerb => "말 걸기";
+            public override string Title => "과녁 석궁";
+            public override string Where => "산 에라스모 둑 과녁터";
+            public override string Hint => "←→로 겨누고 Space로 쏴요. 깃발이 펄럭이는 쪽으로 바람이 화살을 밀어요. 다섯 발로 점수를 모아요.";
+            public override string MapPerson => "People/guard_d0";
+            protected override string Greeter => "과녁터 경비";
+            protected override string Greeting => "리도 과녁터처럼 여기서도 쏘기 연습을 해요.\n다섯 발 쏴 볼래요? 깃발을 잘 봐요. 바람이 화살을 밀어요.";
+
+            const int Bolts = 5;
+            const float Ring = 21f;                                   // 과녁 반지름 (화면 칸)
+            int shot, score, lastPts; float ax, ay, wind, flyT, waitT; bool flying; Vector2 land;
+            readonly List<Vector2> holes = new List<Vector2>();
+#pragma warning disable 0649
+            bool autoForTest;
+#pragma warning restore 0649
+            float autoAt;
+            protected override string Status => $"남은 화살 {Bolts - shot} · 점수 {score} · 최고 {Best(Id)}";
+            protected override void Begin() { Fresh(); shot = score = 0; holes.Clear(); flying = false; waitT = 0f; NewWind(); }
+            void NewWind()
+            {
+                ax = UnityEngine.Random.Range(-.3f, .3f); ay = 0f; autoAt = UnityEngine.Random.Range(1.2f, 2.2f);
+                do wind = UnityEngine.Random.Range(-1f, 1f); while (shot > 0 && Mathf.Abs(wind) < .12f && UnityEngine.Random.value < .6f);
+            }
+            Vector2 Center => new Vector2(W / 2f + 32f, 36f);
+            float SwayX => Mathf.Sin(t * 2.3f) * .16f + Mathf.Sin(t * 5.1f) * .05f;
+            float SwayY => Mathf.Sin(t * 1.7f) * .5f;
+            protected override void Tick(float dt)
+            {
+                if (!Playing) return;
+                if (waitT > 0f) { waitT -= dt; if (waitT <= 0f) { if (shot >= Bolts) End(); else NewWind(); } return; }
+                if (flying)
+                {
+                    flyT += dt / .42f;
+                    if (flyT >= 1f)
+                    {
+                        flying = false; shot++;
+                        float d = land.magnitude;
+                        lastPts = d < .2f ? 10 : d < .45f ? 7 : d < .72f ? 4 : d < 1f ? 1 : 0;
+                        score += lastPts;
+                        var at = Center + land * Ring;
+                        if (lastPts > 0) { holes.Add(land); Shake(.4f); Sfx.Play(lastPts >= 7 ? "coin" : "bump", .45f); Burst(at.x, at.y, lastPts >= 10 ? 10 : 5, lastPts >= 10 ? Gold : new Color32(236, 220, 170, 255), 50f, 40f); }
+                        else { Sfx.Play("step", .4f); Burst(at.x, Center.y + 30f, 6, Sand, 40f, 30f); }
+                        if (lastPts >= 10) Cheer(.9f);
+                        Pop(lastPts > 0 ? $"{lastPts}점" : "빗나감", new Vector2(at.x, Center.y - 34), lastPts >= 7 ? CuteUI.Up : lastPts > 0 ? CuteUI.Text : CuteUI.Down);
+                        waitT = .9f;
+                    }
+                    return;
+                }
+                float mv = autoForTest ? Mathf.Clamp(-wind * .9f - ax, -1f, 1f) * 3f : InputReader.MoveVector().x;
+                ax = Mathf.Clamp(ax + mv * dt * .9f, -1.6f, 1.6f);
+                bool fire = autoForTest ? (autoAt -= dt) <= 0f && Mathf.Abs(SwayY) < .2f : InputReader.InteractPressed();
+                if (fire)
+                {
+                    // 맞는 자리 = 겨눈 곳 + 흔들림 + 바람 (바람 몫은 화면에 보이지 않는다)
+                    land = new Vector2(ax + SwayX + wind * .9f, SwayY);
+                    flying = true; flyT = 0f; Sfx.Play("open", .35f);
+                }
+            }
+            void End()
+            {
+                bool rec = SetBest(Id, score); grade = score >= 35 ? 3 : score >= 22 ? 2 : score >= 10 ? 1 : 0;
+                Finale(W / 2f, 40f);
+                int coins = Mathf.Min(25, score / 2);
+                if (score >= 10 && !DoneToday(Id)) { GameManager.I.Player.money += coins; MarkToday(Id); result = $"다섯 발 {score}점! 경비가 연습 상으로 {coins}냥을 줬다."; Sfx.Play("levelup", .6f); }
+                else if (score >= 10) result = $"다섯 발 {score}점! (오늘 상은 이미 받았다)";
+                else result = $"다섯 발 {score}점… 바람을 더 읽어 보자.";
+                if (rec) result += " 최고 기록!";
+            }
+            protected override void Draw(Rect r)
+            {
+                Backdrop(r, "bg_target");
+                var c = Center;
+                // 바람 깃발 둘 (길 양옆). 바람이 셀수록 펄럭인다
+                int k = Mathf.Abs(wind) < .25f ? 0 : Mathf.Abs(wind) < .65f ? 1 : 2;
+                int flap = k > 0 && G.Blink(0) ? k - 1 : k;
+                Pic("flag_" + flap, c.x - 62f, c.y + 22f, wind < 0f, 2f);
+                Pic("flag_" + (k > 0 && G.Blink(1) ? k - 1 : k), c.x + 70f, c.y + 28f, wind < 0f, 2f);
+                // 과녁과 박힌 화살
+                Pic("target", c.x, c.y + Ring + 10f);
+                foreach (var h in holes) Pic("bolt_stuck", c.x + h.x * Ring, c.y + h.y * Ring + 5f);
+                // 나는 화살 (작아지며 날아간다)
+                var me = new Vector2(W / 2f - 70f, H + 6f);
+                if (flying)
+                {
+                    var to = c + land * Ring; if (land.magnitude >= 1f) to.y = c.y + 30f;
+                    var at = Vector2.Lerp(me + new Vector2(8, -58), to, flyT);
+                    float s = Mathf.Lerp(4f, 1.5f, flyT);
+                    G.F(at.x - s / 2f, at.y - s / 2f - Mathf.Sin(flyT * Mathf.PI) * 10f, s, s, Ink);
+                }
+                // 겨눈 곳 (바람은 빼고 겨눈 자리만)
+                if (!flying && waitT <= 0f && Playing && !finished)
+                {
+                    var aim = c + new Vector2(ax + SwayX, SwayY) * Ring;
+                    G.PropC("reticle", aim.x, aim.y - 8f);
+                }
+                // 나 (뒷모습) + 어깨의 석궁
+                var pc = PlayerController.Instance;
+                var fr = pc != null && pc.anim != null ? pc.anim.frames : null;
+                var back = fr != null && fr.Length >= 16 ? fr[4] : null;
+                G.Shadow(me.x, me.y - 4, 26);
+                G.Put(back, me.x, me.y, 2f, false);
+                Pic("crossbow", me.x + 6f, me.y - 30f);
+                Overlay();
+                if (Playing && !finished) CuteUI.Keycap(W - 60, 4, "← →");
+            }
+        }
+
+        // ---------------- 자리 ----------------
+
+        struct Place { public string map; public Type game; public Vector2Int at; }
+        // at = 맵에서 화면을 보고 고른 칸. 막혀 있으면 근처 빈 칸을 찾는다.
+        static readonly Place[] Places =
+        {
+            new Place { map = "venice_rialto", game = typeof(BridgePush), at = new Vector2Int(30, 40) },
+            new Place { map = "venice_santerasmo", game = typeof(Crossbow), at = new Vector2Int(30, 30) },
+        };
+        static bool Free(MapRoot mr, Vector3Int c) => mr.IsWalkable(c) && Interactable.At(c) == null;
+        static Vector3? Near(MapRoot mr, Vector3Int want)
+        {
+            for (int r = 0; r <= 6; r++)
+                for (int dx = -r; dx <= r; dx++)
+                    for (int dy = -r; dy <= r; dy++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != r) continue;
+                        var c = want + new Vector3Int(dx, dy, 0);
+                        if (Free(mr, c)) return mr.CellCenter(c);
+                    }
+            return null;
+        }
+
+        class Runner : MonoBehaviour
+        {
+            void OnEnable() { SceneManager.sceneLoaded += OnLoaded; }
+            void OnDisable() { SceneManager.sceneLoaded -= OnLoaded; }
+            void OnLoaded(Scene s, LoadSceneMode m) => StartCoroutine(PlaceLater());
+            System.Collections.IEnumerator PlaceLater()
+            {
+                yield return null;
+                var mr = MapRoot.Current;
+                if (mr == null || GameManager.I == null) yield break;
+                foreach (var p in Places)
+                {
+                    if (p.map != mr.mapId) continue;
+                    var pos = Near(mr, new Vector3Int(p.at.x, p.at.y, 0));
+                    if (pos == null) { Debug.LogWarning($"[베네치아 놀이] {p.map}: 자리가 없다"); continue; }
+                    var go = new GameObject("베네치아 놀이");
+                    go.transform.SetParent(mr.transform, true);
+                    go.transform.position = pos.Value;
+                    var game = (Stage)go.AddComponent(p.game);
+                    game.blocksMovement = true;
+                    var sp = V(game.MapPerson);
+                    if (sp == null) continue;
+                    var pic = new GameObject("그림"); pic.transform.SetParent(go.transform, false);
+                    pic.transform.localPosition = new Vector2(0f, sp.bounds.extents.y - .4f);
+                    var sr = pic.AddComponent<SpriteRenderer>(); sr.sprite = sp; sr.sortingOrder = 10;
+                }
+            }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            ActivityHints.Rules[typeof(BridgePush)] = _ => ("다리 위 밀어내기", DoneToday("bridge"));
+            ActivityHints.Rules[typeof(Crossbow)] = _ => ("과녁 석궁", DoneToday("crossbow"));
+            if (UnityEngine.Object.FindFirstObjectByType<Runner>() != null) return;
+            var go = new GameObject("VenicePastimes");
+            UnityEngine.Object.DontDestroyOnLoad(go);
+            go.AddComponent<Runner>();
+        }
+    }
+}
