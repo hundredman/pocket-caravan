@@ -585,7 +585,7 @@ namespace PocketCaravan
             new Place { map = "Gaegyeong", game = typeof(Tuho), at = new Vector2Int(31, 22) },
             new Place { map = "Naru", game = typeof(RiceCake), at = new Vector2Int(17, 53) },
             new Place { map = "Dakmok", game = typeof(Jegi), at = new Vector2Int(4, 20) },
-            new Place { map = "goryeo_songak", game = typeof(Swing), at = new Vector2Int(20, 20) },   // 12/06 단오 그네 (자리는 화면 보고 다시 고름)
+            new Place { map = "goryeo_songak", game = typeof(Swing), at = new Vector2Int(18, 47) },   // 12/06 단오 그네: 마을 장터 서쪽 숲 가장자리 풀밭
         };
 
         /// <summary>그 맵 장터에서 오른쪽 아래로 몇 칸 떨어진, 걸을 수 있고 비어 있는 칸 (장터가 없으면 길 가운데)</summary>

@@ -55,7 +55,7 @@ def bg_sea():
     # 물 위의 다우 배 (기존 그림 절반)
     dhow = Image.open(os.path.join(g.ROOT, "Resources", "Arabia", "Pastimes", "animal_dhow.png")).convert("RGBA")
     dhow = dhow.resize((dhow.width // 2, dhow.height // 2), Image.NEAREST)
-    im.alpha_composite(dhow, (20, SURF + 3 - dhow.height))
+    im.alpha_composite(dhow, (96, SURF + 3 - dhow.height))   # 12/06: 왼쪽 위 조작 키 표시와 겹치지 않게 오른쪽으로
     d.rectangle([0, SURF + 1, W, SURF + 1], fill=(150, 214, 220, 255))
     return im
 

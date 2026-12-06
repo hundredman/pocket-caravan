@@ -298,7 +298,7 @@ namespace PocketCaravan
                 if (!flying && waitT <= 0f && Playing && !finished)
                 {
                     var aim = c + new Vector2(ax + SwayX, SwayY) * Ring;
-                    G.PropC("reticle", aim.x, aim.y - 8f);
+                    Pic("aim", aim.x, aim.y + 11f);
                 }
                 // 나 (뒷모습) + 어깨의 석궁
                 var pc = PlayerController.Instance;
@@ -318,7 +318,7 @@ namespace PocketCaravan
         static readonly Place[] Places =
         {
             new Place { map = "venice_rialto", game = typeof(BridgePush), at = new Vector2Int(42, 35) },
-            new Place { map = "venice_santerasmo", game = typeof(Crossbow), at = new Vector2Int(30, 30) },
+            new Place { map = "venice_santerasmo", game = typeof(Crossbow), at = new Vector2Int(33, 27) },
         };
         static bool Free(MapRoot mr, Vector3Int c) => mr.IsWalkable(c) && Interactable.At(c) == null;
         static Vector3? Near(MapRoot mr, Vector3Int want)

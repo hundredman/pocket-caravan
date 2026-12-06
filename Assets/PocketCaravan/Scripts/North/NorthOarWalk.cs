@@ -43,8 +43,9 @@ namespace PocketCaravan
         float Up(int i) => Mathf.Sin((t - Ready) * Speed - i * .9f);     // 1이면 물 위로 들림, -1이면 물속
         float PortX(int i) => 72f + i * 32f;
         const float PortY = 81f, WaterY = 92f;
-        Vector2 Stand(int i) { float u = Up(i); return new Vector2(PortX(i) + 10f, PortY + 7f - 6f * u); }
-        Vector2 Tip(int i) { float u = Up(i); return new Vector2(PortX(i) + 22f, PortY + 15f - 12f * u); }
+        // 12/06 녹화 점검: 노가 짧아 배 안에 선 것처럼 보여서, 노를 길게 빼고 뱃전 밖 노 자루 중간에 선다
+        Vector2 Stand(int i) { float u = Up(i); return new Vector2(PortX(i) + 14f, PortY + 14f - 9f * u); }
+        Vector2 Tip(int i) { float u = Up(i); return new Vector2(PortX(i) + 26f, PortY + 26f - 16f * u); }
 
         protected override void Tick(float dt)
         {
@@ -54,7 +55,8 @@ namespace PocketCaravan
             if (falling)
             {
                 fallT += dt;
-                if (fallT >= 1.1f) { falling = false; }   // 배에 다시 올라 같은 노에서 잇는다
+                // 배에 다시 올라 같은 노에서 잇는다. 그 노가 물 위로 올라온 뒤에 올라서야 곧바로 또 빠지지 않는다
+                if (fallT >= 1.1f && Up(at) > .2f) { falling = false; hop = 1f; }
                 return;
             }
             int next = at + dir;
@@ -92,18 +94,19 @@ namespace PocketCaravan
         }
 
         static readonly Color32 Oar = new Color32(164, 118, 78, 255), OarDark = new Color32(88, 56, 36, 255);
+        static Sprite keeperSp;
         protected override void Draw(Rect r)
         {
             Backdrop(r, "bg_longship");
             // 고물의 키잡이
-            var keeper = Resources.Load<Sprite>("North/Minigame/gunnar_r0");
-            G.Put(keeper, 48f, PortY - 4f, 2f, false);
+            if (keeperSp == null) keeperSp = NorthUtil.Load("gunnar_r0", new Vector2(.5f, 0f));   // 북유럽 사람 그림은 Texture라 Sprite로 만든다 (한 번만)
+            G.Put(keeperSp, 48f, PortY - 4f, 2f, false);
             // 노 (뒤쪽 노부터)
             for (int i = 0; i < Oars; i++)
             {
                 var a = new Vector2(PortX(i), PortY); var b = Tip(i);
                 int n = 12;
-                for (int k = 0; k <= n; k++) { var p = Vector2.Lerp(a, b, k / (float)n); G.F(p.x - 1, p.y - 1, 3, 3, k == n ? OarDark : Oar); }
+                for (int k = 0; k <= n; k++) { var p = Vector2.Lerp(a, b, k / (float)n); G.F(p.x - 2, p.y - 1, 4, 3, k == n ? OarDark : Oar); }
                 G.F(b.x - 3, b.y - 1, 6, 4, OarDark);                         // 노 날
                 if (b.y > WaterY && G.Blink(i)) G.F(b.x - 6, WaterY, 12, 1, new Color32(236, 246, 250, 255));
             }
@@ -113,7 +116,7 @@ namespace PocketCaravan
                 var s = Stand(at);
                 float k = Mathf.Clamp01(fallT / .3f);
                 if (fallT < .3f) Me(s.x, s.y + k * 20f, true, dir < 0);
-                else if (fallT < .9f) { G.F(s.x - 9, WaterY - 3, 18, 3, new Color32(236, 246, 250, 255)); }
+                else { G.F(s.x - 9, WaterY - 3, 18, 3, new Color32(236, 246, 250, 255)); }   // 물에서 노가 올라오길 기다린다
             }
             else
             {
@@ -126,8 +129,8 @@ namespace PocketCaravan
         }
 
         // ---------------- 자리 ----------------
-        // 비르카 부두 (칸은 화면을 보고 다시 고른다). 막혀 있으면 근처 빈 칸.
-        static readonly (string map, Vector2Int at)[] Places = { ("north_birka", new Vector2Int(30, 10)) };
+        // 비르카 동쪽 물가 (밧줄 더미와 말뚝 사이, 화면 보고 고름). 막혀 있으면 근처 빈 칸.
+        static readonly (string map, Vector2Int at)[] Places = { ("north_birka", new Vector2Int(44, 24)) };
 
         class Runner : MonoBehaviour
         {
@@ -157,7 +160,7 @@ namespace PocketCaravan
                     go.transform.position = pos.Value;
                     var game = go.AddComponent<NorthOarWalk>();
                     game.blocksMovement = true;
-                    var sp = Resources.Load<Sprite>("North/Minigame/gunnar_d0");
+                    var sp = NorthUtil.Load("gunnar_d0", new Vector2(.5f, .5f));
                     if (sp == null) continue;
                     var pic = new GameObject("그림"); pic.transform.SetParent(go.transform, false);
                     pic.transform.localPosition = new Vector2(0f, sp.bounds.extents.y - .4f);

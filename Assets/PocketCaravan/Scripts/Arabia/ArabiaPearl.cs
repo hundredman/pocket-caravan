@@ -33,7 +33,7 @@ namespace PocketCaravan
         protected override Sprite BgSprite(string bg) => Resources.Load<Sprite>("Arabia/Pearl/" + bg);
         static Sprite A(string n) => Resources.Load<Sprite>("Arabia/Pearl/" + n);
 
-        const float Length = 45f, Breath = 9f, Surface = 26f, BoatX = 92f;
+        const float Length = 45f, Breath = 9f, Surface = 26f, BoatX = 244f;   // 배 그림 (bg_sea의 다우, 화면 x 192~256)
         enum Phase { Down, Floor, Up, Deck }
         Phase phase; float px, py, breath, phaseT, pry; int target = -1, carry, oysters, pearls, bigs; bool face = true;
         readonly List<float> beds = new List<float>();
@@ -77,11 +77,11 @@ namespace PocketCaravan
                     {
                         pry += 1f; Shake(.25f); Sfx.Play("step", .3f);
                         Burst(beds[target], Bed - 4, 3, new Color32(214, 196, 150, 255), 30f, 20f);
-                        if (pry >= 3f) { carry++; oysters++; beds.RemoveAt(target); pry = 0f; target = -1; Pop("+조개", new Vector2(px, py - 56), CuteUI.Up); Sfx.Play("coin", .35f); }
+                        if (pry >= 3f) { carry++; oysters++; beds.RemoveAt(target); pry = 0f; target = -1; Pop("+조개", new Vector2(px, Mathf.Max(40f, py - 56)), CuteUI.Up); Sfx.Play("coin", .35f); }
                     }
                     bool up = autoForTest ? (carry >= 3 || breath < 2.5f || beds.Count == 0) : InputReader.MovePressed().y > 0;
                     if (up) { Go(Phase.Up); Sfx.Play("open", .3f); }
-                    else if (breath <= 0f) { Go(Phase.Up); Pop("숨이 차다! 끌어 올린다", new Vector2(px, py - 60), CuteUI.Down); }
+                    else if (breath <= 0f) { Go(Phase.Up); Pop("숨이 차다! 끌어 올린다", new Vector2(px, Mathf.Max(40f, py - 60)), CuteUI.Down); }
                     break;
                 case Phase.Up:
                     float k = Mathf.Clamp01(phaseT / 1.0f);
@@ -125,7 +125,7 @@ namespace PocketCaravan
             if (carry > 0)
             {
                 int got = 0; foreach (var o in opened) if (o > 0) got++;
-                Pop(got > 0 ? $"진주 {got}알!" : "빈 조개뿐…", new Vector2(BoatX + 40, 30), got > 0 ? CuteUI.Up : CuteUI.Text);
+                Pop(got > 0 ? $"진주 {got}알!" : "빈 조개뿐…", new Vector2(BoatX - 30, 40), got > 0 ? CuteUI.Up : CuteUI.Text);
                 Sfx.Play(got > 0 ? "success" : "step", .5f);
             }
             carry = 0;
@@ -168,9 +168,11 @@ namespace PocketCaravan
             if (phase == Phase.Deck)
                 for (int i = 0; i < opened.Count; i++)
                 {
-                    float ox = BoatX + 30f + i * 20f;
-                    G.Put(A("oyster_open"), ox, Surface - 6f, 2f, false);
-                    if (opened[i] > 0) G.Put(A("pearl"), ox, Surface - 12f, opened[i] == 2 ? 3f : 2f, false);
+                    // 뱃전 위에 나란히 (배 안쪽에만)
+                    float ox = BoatX - 44f + (i % 4) * 16f;
+                    float oy = Surface - 4f - (i / 4) * 8f;
+                    G.Put(A("oyster_open"), ox, oy, 2f, false);
+                    if (opened[i] > 0) G.Put(A("pearl"), ox, oy - 6f, opened[i] == 2 ? 3f : 2f, false);
                 }
             // 숨 막대 (물속에서만)
             if (phase == Phase.Floor || phase == Phase.Down)
@@ -184,7 +186,7 @@ namespace PocketCaravan
         }
 
         // ---------------- 자리 ----------------
-        static readonly (string map, Vector2Int at)[] Places = { ("arabia_jeddah", new Vector2Int(30, 10)) };
+        static readonly (string map, Vector2Int at)[] Places = { ("arabia_jeddah", new Vector2Int(43, 10)) };
 
         class Runner : MonoBehaviour
         {

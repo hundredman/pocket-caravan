@@ -154,32 +154,40 @@ def splash(k):
 # ---------------- 과녁 석궁 ----------------
 
 def bg_target():
+    """산 에라스모 텃밭 섬의 풀밭 과녁터 (12/06: 모래·갈대는 사막처럼 보여서 맵과 같은 풀밭으로)"""
     im = Image.new("RGBA", (W, H))
     gradient(im, (176, 214, 236), (230, 236, 226), 0, 18)
     d = ImageDraw.Draw(im)
-    d.rectangle([0, 18, W, 21], fill=(92, 150, 182, 255))          # 먼바다
+    d.rectangle([0, 18, W, 21], fill=(92, 150, 182, 255))          # 석호 너머
     d.rectangle([0, 18, W, 18], fill=(150, 196, 214, 255))
-    # 모래톱과 풀
-    d.rectangle([0, 22, W, H], fill=(226, 206, 160, 255))
-    d.polygon([(0, 22), (40, 20), (80, 23), (120, 20), (176, 22), (176, 26), (0, 26)], fill=(206, 186, 138, 255))
+    # 풀밭 (맵 산 에라스모 풀 바닥 타일을 깐다)
+    grass = [atlas("g_orc_grass0"), atlas("g_orc_grass1")]
     rnd = random.Random(3)
-    for _ in range(90):
-        x, y = rnd.randrange(W), rnd.randrange(26, H)
-        d.rectangle([x, y, x + rnd.choice([1, 2]), y], fill=(204, 182, 132, 255) if rnd.random() < .6 else (240, 226, 190, 255))
-    # 과녁까지 다져진 길 (멀어질수록 좁다)
+    for ty in range(22, H, 16):
+        for tx in range(0, W, 16):
+            im.alpha_composite(grass[rnd.random() < .3].convert("RGBA").crop((0, 0, 16, min(16, H - ty))), (tx, ty))
+    d.rectangle([0, 22, W, 23], fill=(120, 160, 90, 255))
+    # 과녁까지 다져진 흙길 (멀어질수록 좁다)
     cx = 104
-    d.polygon([(cx - 4, 24), (cx + 4, 24), (cx + 40, H), (cx - 40, H)], fill=(214, 192, 146, 255))
-    # 둘레 풀숲 (기존 갈대·풀 그림)
-    reed = atlas("reeds_tall")
-    tuft = atlas("tuft")
-    for x, b in ((4, 44), (34, 30), (150, 33), (62, 27)):
-        put(im, fade(reed, .25 if b < 35 else 0, (226, 230, 214)), x, b)
-    for x, b in ((18, 60), (140, 62), (80, 33), (120, 30)):
-        put(im, tuft, x, b)
-    # 멀리 작은 집 두 채 (산 에라스모 둑)
-    for n, x in (("narrow_cream", 8), ("narrow_rose", 22)):
-        sp = house(n).resize((house(n).width // 2, house(n).height // 2), Image.NEAREST)
+    d.polygon([(cx - 4, 24), (cx + 4, 24), (cx + 34, H), (cx - 34, H)], fill=(176, 146, 104, 255))
+    d.polygon([(cx - 2, 24), (cx + 2, 24), (cx + 20, H), (cx - 20, H)], fill=(190, 160, 116, 255))
+    # 뒤쪽: 멀리 텃밭 집과 나무, 울타리
+    far = [("n_orc_farmhouse", 6), ("olive", 40), ("cypress", 140), ("n_orc_fig", 156)]
+    for n, x in far:
+        sp = atlas(n)
+        sp = sp.resize((max(1, sp.width // 2), max(1, sp.height // 2)), Image.NEAREST)
         put(im, fade(sp, .35, (214, 226, 230)), x, 25)
+    hedge = atlas("hedge")
+    hedge = hedge.resize((max(1, hedge.width // 2), max(1, hedge.height // 2)), Image.NEAREST)
+    for x in range(56, 96, hedge.width):
+        put(im, fade(hedge, .2, (214, 226, 230)), x, 26)
+    for x in range(116, 140, hedge.width):
+        put(im, fade(hedge, .2, (214, 226, 230)), x, 26)
+    # 앞쪽 양옆: 채소 두둑과 풀포기
+    put(im, atlas("n_orc_vegbed"), 0, H)
+    put(im, atlas("tuft"), 150, 62)
+    put(im, atlas("tuft"), 30, 40)
+    put(im, atlas("tuft"), 160, 40)
     return im
 
 
@@ -194,6 +202,19 @@ def target():
     d.ellipse([4, 4, 17, 17], fill=(64, 104, 150, 255))
     d.ellipse([7, 7, 14, 14], fill=(214, 84, 72, 255))
     d.ellipse([9, 9, 12, 12], fill=(246, 196, 72, 255))
+    return im
+
+
+def aim():
+    """겨눔 표시 (가운데가 빈 십자 고리). 11x11, 흰 테두리로 과녁 위에서도 보인다"""
+    im = Image.new("RGBA", (11, 11))
+    d = ImageDraw.Draw(im)
+    W_ = (255, 250, 236, 255)
+    d.ellipse([0, 0, 10, 10], outline=W_)
+    d.ellipse([1, 1, 9, 9], outline=INK)
+    d.ellipse([2, 2, 8, 8], outline=W_)
+    for (x0, y0, x1, y1) in ((5, 0, 5, 2), (5, 8, 5, 10), (0, 5, 2, 5), (8, 5, 10, 5)):
+        d.rectangle([x0, y0, x1, y1], fill=INK)
     return im
 
 
@@ -373,6 +394,7 @@ def main():
     save("bg_target", bg_target())
     save("target", target())
     save("bolt_stuck", bolt_stuck())
+    save("aim", aim())
     for k in range(3):
         save(f"flag_{k}", flag(k))
     save("crossbow", crossbow())

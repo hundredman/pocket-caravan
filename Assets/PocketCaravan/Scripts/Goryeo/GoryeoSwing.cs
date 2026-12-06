@@ -23,7 +23,7 @@ namespace PocketCaravan
             protected override string Greeting => "단오에는 그네를 뛰어야지요.\n저 방울까지 차 보실래요? 맨 아래에서 굴러야 높이 올라가요.";
 
             const float Length = 30f, L = 106f;
-            static readonly float[] BellAt = { .55f, .7f, .84f, .96f, 1.06f, 1.14f };   // 방울 높이 (그네 각도, 라디안)
+            static readonly float[] BellAt = { .45f, .55f, .65f, .75f, .85f, .95f, 1.05f, 1.15f, 1.25f, 1.35f };   // 방울 높이 (그네 각도, 라디안). 12/06: 매 번 다음 칸으로만 옮겨 단다
             float th, om, crouch, ring; int bells, pumps, misses;
 #pragma warning disable 0649
             bool autoForTest;
@@ -39,16 +39,16 @@ namespace PocketCaravan
                 if (!Playing) return;
                 // 흔들이: 조금씩 힘이 빠진다
                 int steps = 4; float h = dt / steps;
-                for (int i = 0; i < steps; i++) { om += -9.5f * Mathf.Sin(th) * h; om *= 1f - .06f * h; th += om * h; }
+                for (int i = 0; i < steps; i++) { om += -9.5f * Mathf.Sin(th) * h; om *= 1f - .2f * h; th += om * h; }
                 bool press = autoForTest ? Mathf.Abs(th) < .08f && crouch <= 0f : InputReader.InteractPressed();
                 if (press)
                 {
                     crouch = 1f;
-                    if (Mathf.Abs(th) < .16f) { pumps++; om += Mathf.Sign(om == 0f ? 1f : om) * .55f; Sfx.Play("step", .35f); Burst(Seat(th).x, Feet, 3, Dust, 30f, 20f); }
+                    if (Mathf.Abs(th) < .16f) { pumps++; om += Mathf.Sign(om == 0f ? 1f : om) * .33f; Sfx.Play("step", .35f); Burst(Seat(th).x, Feet, 3, Dust, 30f, 20f); }
                     else { misses++; om *= .82f; Pop("헛구름", new Vector2(Seat(th).x, Seat(th).y - 70), CuteUI.Down); }
                 }
                 // 앞쪽 끝에서 방울에 닿았는지 (앞으로 가다 멈추는 순간)
-                if (om > 0f && th >= Bell)
+                if (om > 0f && th >= Bell && bells < BellAt.Length)
                 {
                     bells++; ring = 1f; Cheer(); Shake(.4f); Sfx.Play("coin", .55f);
                     var b = BellPos(BellAt[Mathf.Min(bells - 1, BellAt.Length - 1)]);
