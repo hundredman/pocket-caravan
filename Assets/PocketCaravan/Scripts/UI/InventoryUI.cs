@@ -80,9 +80,10 @@ namespace PocketCaravan
             GUI.depth = -10;
             float width = Mathf.Min(500, UIStyle.VirtualWidth - 16), height = Mathf.Min(290, UIStyle.VirtualHeight - 34);
             var r = lastWindow = new Rect(Mathf.Round((UIStyle.VirtualWidth - width) / 2), Mathf.Round((UIStyle.VirtualHeight - height) / 2 + 8), width, height);
-            CuteUI.Dim(); CuteUI.Window(r); CuteUI.TitlePlate(r.center.x, r.y - 11, "소지품");
+            CuteUI.Dim(); CuteUI.Window(r);
             var paper = CuteUI.Paper;
             CuteUI.Fill(new Rect(r.x + 6, r.y + 6, r.width - 12, r.height - 12), new Color32(paper.r, paper.g, paper.b, 210));   // 창 안 점무늬를 옅게 (물품 그림 · 글이 먼저 보이게)
+            CuteUI.TitlePlate(r.center.x, r.y - 11, "소지품");   // 12/06 Sam: 옅게 덮는 종이 뒤에 그려져 리본 아래쪽이 가려 보였다 → 종이 다음에
             CuteUI.Keycap(r.xMax - 32 - CuteUI.KeycapWidth("Esc") - 3, r.y - 3, "Esc");   // 12/06 다른 창(장부·수첩·백과)처럼 닫기 옆 Esc 표시
             if (CuteUI.CloseButton(r.xMax - 32, r.y - 9)) { Close(); return; }
 
