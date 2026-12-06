@@ -133,7 +133,7 @@ namespace PocketCaravan
         void End()
         {
             int score = pearls + bigs * 3;
-            bool rec = score > BestOf(); if (rec) Memo.Set("pearl:best", score);
+            bool rec = pearls + bigs > BestOf(); if (rec) Memo.Set("pearl:best", pearls + bigs);   // 기록은 화면에 보이는 진주 알 수로
             grade = score >= 8 ? 3 : score >= 4 ? 2 : oysters >= 3 ? 1 : 0;
             Finale(W / 2f, 40f);
             int coins = Mathf.Min(30, oysters * 2 + pearls * 3 + bigs * 6);

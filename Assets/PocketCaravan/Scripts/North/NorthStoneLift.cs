@@ -8,7 +8,7 @@ namespace PocketCaravan
 {
     /// <summary>
     /// 돌 들기 (2026-12-06, 은샘: 문명별 놀이를 같은 수로). 그레티르 사가 16장 등 사가에 힘자랑으로 무거운 돌을 드는 이야기가 나온다.
-    /// 농가 마당의 들돌 셋(작은 돌 → 큰 돌)을 차례로 든다. Space를 빠르게 눌러 가슴까지 올리고,
+    /// 농가 마당의 들돌 셋(작은 돌 → 큰 돌)을 차례로 든다. Space를 빠르게 눌러 허리 높이로 안아 올리고,
     /// 돌이 기우는 쪽 반대로 ←→를 눌러 3초 버티면 돌담에 올린다. 기우는 쪽은 돌과 몸이 쏠리는 모습으로만 보인다.
     /// 놓치면 같은 돌을 다시. 45초. 무대는 고려 놀이 무대(GoryeoPastimes.Stage), 그림 Resources/North/Pastimes (Tools/ArtGen/north_stone_art.py).
     /// 저장: 공용 메모 "north:pastime:stones:day" · ":best". 보상은 하루 한 번 소액.
@@ -25,7 +25,7 @@ namespace PocketCaravan
         public override string MapSprite => "";
         public override string Title => "돌 들기";
         public override string Where => "농가 마당 · 들돌";
-        public override string Hint => "Space를 빠르게 눌러 돌을 가슴까지 올려요. 돌이 기울면 반대쪽 ←→로 3초 버텨요. 작은 돌부터 셋.";
+        public override string Hint => "Space를 빠르게 눌러 돌을 안아 올려요. 돌이 기울면 반대쪽 ←→로 3초 버텨요. 작은 돌부터 셋.";
         protected override string Greeter => "농가 일꾼";
         protected override string KeyHint => "Space · ← →";
         protected override string Greeting => "그레티르는 장정 넷도 못 드는 돌을 들었대요.\n우리 마당 들돌도 들어 볼래요? 작은 것부터요.";
@@ -35,7 +35,7 @@ namespace PocketCaravan
         static readonly string[] Names = { "작은 들돌", "장정 들돌", "그레티르 돌" };
         // 12/06 녹화 점검: 큰 돌은 1초에 8번쯤 눌러야 올라간다 (6번이면 겨우, 작은 돌은 누구나)
         static readonly float[] Gain = { .1f, .1f, .1f }, Slip = { .3f, .45f, .55f }, Wobble = { 1.1f, 1.5f, 1.9f };
-        const float StoneScale = 2f, Rise = 16f;   // 창에서 돌 크기, 가슴까지 올리는 높이 (사람 키 48)
+        const float StoneScale = 1.5f, Rise = 7f;   // 창에서 돌 크기, 허리까지 안아 올리는 높이 (얼굴을 가리지 않게)
         enum Phase { Lift, Hold, Place, Drop }
         Phase ph; float phT, lift, tilt, tiltV, holdT, strain; int stone, placed;
 #pragma warning disable 0649
@@ -135,7 +135,7 @@ namespace PocketCaravan
             float lean = ph == Phase.Hold ? tilt * 4f : 0f;
             G.Shadow(MeX, Feet - 2f, 26f);
             if (front != null) G.Put(front, MeX + lean, Feet, 2f, false, 1f + strain * .04f, 1f - strain * .04f);
-            // 들돌: 땅(무릎 앞) → 가슴 높이
+            // 들돌: 땅(무릎 앞) → 허리 높이 (안아 든다)
             if (stone < 3 && ph != Phase.Place)
             {
                 float h = ph == Phase.Drop ? Mathf.Max(0f, 1f - phT * 4f) * Rise : Mathf.SmoothStep(0f, 1f, lift) * Rise;
