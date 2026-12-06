@@ -289,7 +289,7 @@ namespace PocketCaravan
             {
                 bool rec = SetBest(Id, hits); grade = hits >= 6 ? 3 : hits >= 4 ? 2 : hits >= 2 ? 1 : 0;
                 Finale(W / 2f, 40f);
-                var gm = GameManager.I; int coins = hits >= 2 ? hits * 3 : 0;
+                var gm = GameManager.I; int coins = hits >= 2 ? Mathf.Min(30, hits * 4) : 0;   // 12/06 최대 24 → 30 (다른 지역 놀이와 맞춤)
                 if (coins > 0 && !DoneToday(Id)) { gm.Player.money += coins; MarkToday(Id); result = $"여덟 대 중 {hits}대! 구경꾼들이 엽전 {coins}냥을 던져 줬다."; Sfx.Play("levelup", .6f); }
                 else if (coins > 0) result = $"여덟 대 중 {hits}대! (오늘 엽전은 이미 받았다)";
                 else result = $"여덟 대 중 {hits}대… 두 대는 넣어야 박수를 받는다.";
@@ -423,7 +423,7 @@ namespace PocketCaravan
                 int score = Mathf.Max(0, good - bad); bool rec = SetBest(Id, score);
                 grade = score >= 20 ? 3 : score >= 14 ? 2 : score >= 4 ? 1 : 0;
                 Finale(CX, 40f);
-                var gm = GameManager.I; int pay = score >= 14 ? 18 : score >= 8 ? 12 : score >= 4 ? 6 : 0;
+                var gm = GameManager.I; int pay = score >= 14 ? 25 : score >= 8 ? 16 : score >= 4 ? 8 : 0;   // 12/06 최대 18 → 25
                 if (pay > 0 && !DoneToday(Id)) { gm.Player.money += pay; MarkToday(Id); result = $"잘 친 것 {good} · 실수 {bad}. 떡집에서 품삯 {pay}냥을 줬다."; Sfx.Play("levelup", .6f); }
                 else if (pay > 0) result = $"잘 친 것 {good} · 실수 {bad}. (오늘 품삯은 이미 받았다)";
                 else result = $"잘 친 것 {good} · 실수 {bad}… 박자를 다시 맞춰 보자.";
@@ -477,6 +477,7 @@ namespace PocketCaravan
         public class Jegi : Stage
         {
             public override string Id => "jegi";
+            const int JegiCoins = 15;
             public override string DisplayName => "제기 차는 아이";
             public override Kind Category => Kind.Person;
             public override string MapSprite => "Pastimes/child";
@@ -533,7 +534,8 @@ namespace PocketCaravan
                 {
                     MarkToday(Id);
                     GoodDeeds.ForRegion(Reactions.Region.Goryeo, ReputationSize.Small, "goryeo:jegi");
-                    result = $"{kicks}번! 마을 사람들이 손뼉을 쳤다. 마을에 좋은 소문이 났다."; Sfx.Play("levelup", .6f);
+                    GameManager.I.Player.money += JegiCoins;   // 12/06 평판만 있던 제기에 엽전 (다른 놀이와 맞춤)
+                    result = $"{kicks}번! 구경꾼들이 엽전 {JegiCoins}냥을 던져 줬다. 마을에 좋은 소문이 났다."; Sfx.Play("levelup", .6f);
                 }
                 else if (kicks >= 10) result = $"{kicks}번! 마을 사람들이 또 손뼉을 쳤다.";
                 else result = $"{kicks}번… 열 번은 차야 마을 사람들이 알아준다.";

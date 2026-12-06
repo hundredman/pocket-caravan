@@ -5,17 +5,17 @@ namespace PocketCaravan
 {
     /// <summary>
     /// 진품 감정 (2026-11-18 윤채, 미니게임 기획 "타이밍이 아니라 눈썰미로 하는 놀이").
-    /// 만국 상인회 마당 감정 탁자에서 Space. 떠돌이 상인이 교역품 두 개를 장터 값 절반쯤에 내놓는다.
+    /// 만국 상인회 마당 감정 탁자에서 Space. 떠돌이 상인이 교역품 두 개를 장터 값 7할 반쯤에 내놓는다.
     /// 왼쪽 상인회 견본(진품)과 오른쪽 내놓은 물건을 15초 동안 비교해 다른 곳을 눌러 찾는다. 다른 곳이 있으면 가짜다.
-    /// - 가짜를 가짜라 하면: 상인회 수고비 25냥 + 감정 기록. 다른 곳 셋을 다 찾았으면 30% 확률로 희귀품.
+    /// - 가짜를 가짜라 하면: 상인회 수고비 10냥 + 감정 기록. 다른 곳 셋을 다 찾았으면 10% 확률로 희귀품.
     /// - 진품을 사면: 그 값에 짐으로 받는다(이익) + 감정 기록. 가짜를 사면 돈만 잃는다. 진품을 거절하면 아무 일 없다.
-    /// - 게임 하루에 다섯 번까지 (메모 appraise:day · appraise:n). 감정 기록 다섯 번이면 칭호 「감정의 달인」(NetCollection).
+    /// - 게임 하루에 세 번까지 (메모 appraise:day · appraise:n). 감정 기록 다섯 번이면 칭호 「감정의 달인」(NetCollection).
     /// 서버는 쓰지 않는다 (혼자 놀이).
     /// </summary>
     public class NetAppraise : MonoBehaviour
     {
-        const int PerDay = 5, Count = 2, Reward = 25;
-        const float Time0 = 15f, Miss = 1.5f, Scale = 6f;
+        const int PerDay = 3, Count = 2, Reward = 10;   // 12/06 하루 5번·수고비 25 → 3번·10 (희귀품 30%와 합쳐 하루 650냥까지 나왔다)
+        const float Time0 = 15f, Miss = 1.5f, Scale = 6f, RareChance = .1f;   // 12/06 희귀품 30% → 10%
         enum Stage { Play, Result }
 
         static NetAppraise inst;
@@ -89,7 +89,7 @@ namespace PocketCaravan
                 if (i != null && !i.questItem && i.icon != null && i.originTown != null && i.basePrice >= 12f) pool.Add(i);
             if (pool.Count == 0) return false;
             item = pool[Random.Range(0, pool.Count)];
-            price = Mathf.Max(5, Mathf.RoundToInt(item.basePrice * Count * .45f));
+            price = Mathf.Max(5, Mathf.RoundToInt(item.basePrice * Count * .75f));   // 12/06 절반쯤 → 7할 반 (옆 장터에 팔면 남던 몫이 너무 컸다)
             fake = Random.value < .55f;
             diffs.Clear(); diffColor.Clear(); found.Clear(); misses.Clear();
             if (fake)
@@ -140,7 +140,7 @@ namespace PocketCaravan
                 result = "감정 성공! 가짜였어요";
                 detail = $"떠돌이 상인이 줄행랑을 쳤어요 · 상인회 수고비 +{Reward}냥";
                 Sfx.Play("levelup");
-                if (FoundCount >= diffs.Count && Random.value < .3f) { var r = NetCollection.RandomRare(); NetCollection.Give(r.id, "감정 솜씨에 반한 상인회가 줬어요"); }
+                if (FoundCount >= diffs.Count && Random.value < RareChance) { var r = NetCollection.RandomRare(); NetCollection.Give(r.id, "감정 솜씨에 반한 상인회가 줬어요"); }
             }
             else if (fake)
             {
@@ -157,7 +157,7 @@ namespace PocketCaravan
                 p.cargo.Add(item, Count, price / (float)Count);
                 NetCollection.AddStat(NetCollection.StatAppraise);
                 result = "진품이었어요!";
-                detail = $"{item.displayName} {Count}개를 {price}냥에 샀어요 · 장터에 팔면 남아요";
+                detail = $"{item.displayName} {Count}개를 {price}냥에 샀어요 · 장터에 팔면 조금 남아요";
                 Sfx.Play("coin");
             }
             else

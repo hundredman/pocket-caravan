@@ -319,7 +319,7 @@ namespace PocketCaravan
             string line;
             if (item == null) line = "(물건 정보가 없어 놓아 줬다)";
             else if (!gm.Player.CanCarry(item, 1)) line = "짐이 가득 차서 놓아 줬다.";
-            else if (!FishBasket.Take()) line = FishBasket.FullLine;   // 11/25 짐으로는 하루 3마리까지 (기록은 그대로 남는다)
+            else if (!FishBasket.Take(item)) line = FishBasket.RefuseLine(item);   // 11/25 짐으로는 하루 3마리까지 (기록은 그대로 남는다)
             else { gm.Player.cargo.Add(item, 1, 0f); line = $"짐 +1 · 장터에서 팔 수 있다. (생선 통 {FishBasket.Max - FishBasket.Left}/{FishBasket.Max})"; }
             if (gm != null) { gm.SetMemo(countKey, gm.GetMemo(countKey, 0f) + 1f); if (cm > best) gm.SetMemo(bestKey, cm); }
             if (best == 0) line += "\n처음 낚은 물고기!"; else if (cm > best) line += $"\n최고 기록! (전 {best}cm)";

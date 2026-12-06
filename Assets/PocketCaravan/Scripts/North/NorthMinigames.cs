@@ -17,7 +17,7 @@ namespace PocketCaravan
     public class NorthMinigames : MonoBehaviour
     {
         public const int SledFee = 20;
-        const int SledRewardCap = 60;
+        const int SledRewardCap = 50;   // 12/06 60 → 50 (참가비 20을 빼면 하루 30냥)
         const string BestKey = "north_sled_best";
 
         static NorthMinigames instance;
@@ -332,7 +332,7 @@ namespace PocketCaravan
             else if (!gm.Player.CanCarry(item, 1)) result = $"{f.name}를 낚았지만 짐이 가득 차서 놓아 줬어.";
             else
             {
-                bool kept = FishBasket.Take();   // 11/25 짐으로는 하루 3마리까지 (크기 기록·도감은 그대로)
+                bool kept = FishBasket.Take(item);   // 11/25 짐으로는 하루 3마리까지 (크기 기록·도감은 그대로)
                 if (kept) gm.Player.cargo.Add(item, 1, 0f);
                 // 크기: 빨리 끌어올릴수록(줄다리기 시간이 짧을수록) 큰 놈일 확률이 조금 높다
                 float luck = Mathf.Pow(UnityEngine.Random.value, 1.6f) * 0.85f + Mathf.Clamp01(1.6f / Mathf.Max(0.5f, reelTime)) * 0.15f;
@@ -340,7 +340,7 @@ namespace PocketCaravan
                 int best = NorthDaily.Best(f.id);
                 NorthSave.Add("fish:" + f.id + ":count", 1f);
                 if (cm > best) NorthSave.Set("fish:" + f.id + ":best", cm);
-                result = $"{f.name} {cm}cm를 낚았다!  " + (kept ? $"(화물 +1 · 생선 통 {FishBasket.Max - FishBasket.Left}/{FishBasket.Max})" : "\n" + FishBasket.FullLine) + (cm > best && best > 0 ? "\n최고 기록!" : best == 0 ? "\n도감에 새로 올랐다!" : "");
+                result = $"{f.name} {cm}cm를 낚았다!  " + (kept ? $"(화물 +1 · 생선 통 {FishBasket.Max - FishBasket.Left}/{FishBasket.Max})" : "\n" + FishBasket.RefuseLine(item)) + (cm > best && best > 0 ? "\n최고 기록!" : best == 0 ? "\n도감에 새로 올랐다!" : "");
             }
             fishing = FState.Result;
             Play(jingle, 0.6f);
@@ -371,7 +371,7 @@ namespace PocketCaravan
         bool freeRun;
         const string PrizeDayKey = "north:sled:prizeday";
         const string PrizeSumKey = "north:sled:prizesum";
-        static int PrizeCap => SledRewardCap + (NorthLegends.Blessed ? 20 : 0);
+        static int PrizeCap => SledRewardCap + (NorthLegends.Blessed ? 15 : 0);
         /// <summary>오늘 더 받을 수 있는 썰매 상금 (하루 합계가 상한까지). 날이 바뀌면 다시 찬다</summary>
         static int PrizeLeftToday(GameManager gm)
         {
