@@ -65,10 +65,10 @@ namespace PocketCaravan
             public override string ActionVerb => "말 걸기";
             public override string Title => "다리 위 밀어내기";
             public override string Where => "리알토 운하 다리";
-            public override string Hint => "←와 →를 번갈아 눌러 밀어붙여요. 상대가 몸을 낮추면 손을 멈춰요. 세 사람을 운하에 빠뜨리면 이겨요.";
+            public override string Hint => "→를 연타해 밀어요. 상대가 몸을 뒤로 젖히면 ←를 꾹 눌러 버티고, 몸을 낮추면 손을 멈춰요. 다리 끝 말뚝 밖으로 밀어내면 이겨요.";
             public override string MapPerson => "People/boatwright_d0";
             protected override string Greeter => "다리 위 조선공";
-            protected override string KeyHint => "← → 번갈아";
+            protected override string KeyHint => "→ 밀기 · ← 버티기";
             protected override string Greeting => "니콜로티 어부들이 또 다리를 막았어요.\n우리 편으로 한판 밀어 볼래요? 주먹은 안 써요. 물에 빠뜨리면 이겨요.";
 
             const int Rounds = 3;
@@ -76,30 +76,35 @@ namespace PocketCaravan
             static readonly string[] FoeNames = { "니콜로티 어부", "니콜로티 뱃사람", "니콜로티 짐꾼" };
             static readonly float[] FoeForce = { .3f, .38f, .46f };    // 상대가 미는 힘 (초당)
             const float Push = .045f, RoundTime = 15f;
-            enum Mode { Push, Crouch, Dodge, Open, Fall }
-            Mode mode; float modeT, p, roundT, stumble, fallT, pushAnim; int round, wins, last; bool meFell, roundOver;
+            enum Mode { Push, Crouch, Dodge, Windup, Shove, Open, Fall }
+            Mode mode; float modeT, p, roundT, stumble, fallT, pushAnim; int round, wins; bool meFell, roundOver, bracing, braced;
             float autoNext;
 #pragma warning disable 0649
             bool autoForTest;   // 자동 플레이 확인용 (에디터 점검 도구가 켠다)
 #pragma warning restore 0649
             protected override string Status => round < Rounds ? $"{round + 1}번째 상대: {FoeNames[round]} · 이김 {wins} · 최고 {Best(Id)}" : $"이김 {wins} · 최고 {Best(Id)}";
-            protected override void Begin() { Fresh(); round = wins = 0; last = 0; NewRound(); }
+            protected override void Begin() { Fresh(); round = wins = 0; NewRound(); }
             void NewRound() { p = 0f; roundT = 0f; stumble = fallT = pushAnim = 0f; roundOver = false; meFell = false; SetMode(Mode.Push); }
             void SetMode(Mode m)
             {
                 mode = m;
-                modeT = m == Mode.Push ? UnityEngine.Random.Range(1.1f, 2.3f) - round * .15f : m == Mode.Crouch ? .5f - round * .05f : m == Mode.Dodge ? .55f : m == Mode.Open ? .6f : 1.2f;
+                modeT = m == Mode.Push ? UnityEngine.Random.Range(1.1f, 2.3f) - round * .15f : m == Mode.Crouch ? .5f - round * .05f : m == Mode.Dodge ? .55f
+                      : m == Mode.Windup ? .6f - round * .06f : m == Mode.Shove ? .35f : m == Mode.Open ? .6f : 1.2f;
+                if (m == Mode.Shove) braced = false;
             }
-            int Pressed()
+            // 12/06 2차 점검(은샘: 키마다 뜻이 있어야): → = 앞으로 밀기(연타), ← = 뒤발로 버티기(누르고 있기).
+            // 상대는 그냥 밀기 → 몸을 뒤로 젖혔다가 확 밀치기(버티면 상대가 휘청해 크게 밀린다) · 몸을 낮췄다가 옆으로 비키기(그때 밀면 내가 휘청) 중 하나를 한다.
+            int Pushed()
             {
                 if (autoForTest)
                 {
-                    if (Time.unscaledTime < autoNext || mode == Mode.Crouch || mode == Mode.Dodge) return 0;
-                    autoNext = Time.unscaledTime + UnityEngine.Random.Range(.07f, .12f);
-                    return last == 1 ? -1 : 1;
+                    if (Time.unscaledTime < autoNext || mode == Mode.Crouch || mode == Mode.Dodge || mode == Mode.Shove || (mode == Mode.Windup && modeT < .25f)) return 0;
+                    autoNext = Time.unscaledTime + UnityEngine.Random.Range(.08f, .13f);
+                    return 1;
                 }
-                return InputReader.MovePressed().x;
+                return InputReader.MovePressed().x > 0 ? 1 : 0;
             }
+            bool Brace() => autoForTest ? mode == Mode.Shove || (mode == Mode.Windup && modeT < .25f) : InputReader.MoveVector().x < -.5f;
             protected override void Tick(float dt)
             {
                 stumble = Mathf.Max(0f, stumble - dt * 2.5f); pushAnim = Mathf.Max(0f, pushAnim - dt * 6f);
@@ -111,8 +116,8 @@ namespace PocketCaravan
                     return;
                 }
                 roundT += dt; modeT -= dt;
-                int key = Pressed();
-                if (key != 0)
+                bracing = Brace();
+                if (!bracing && Pushed() > 0)
                 {
                     if (mode == Mode.Dodge)
                     {   // 상대가 비켜선 자리를 밀어 버렸다: 앞으로 휘청
@@ -120,15 +125,21 @@ namespace PocketCaravan
                         Pop("휘청!", new Vector2(Contact - 20, Feet - 64), CuteUI.Down);
                         SetMode(Mode.Push);
                     }
-                    else if (key == last) { p -= .015f; Pop("헛디딤", new Vector2(Contact - 16, Feet - 60), CuteUI.Down); last = 0; }
-                    else { p += mode == Mode.Open ? Push * 2.2f : Push; pushAnim = 1f; last = key; Sfx.Play("step", .25f); }
+                    else { p += mode == Mode.Open ? Push * 2.2f : Push; pushAnim = 1f; Sfx.Play("step", .25f); }
                 }
-                if (mode == Mode.Push) p -= FoeForce[round] * dt;
+                if (mode == Mode.Push) p -= FoeForce[round] * (bracing ? .5f : 1f) * dt;
+                if (mode == Mode.Shove)
+                {
+                    if (bracing && !braced) { braced = true; Sfx.Play("bump", .4f); Pop("버텼다!", new Vector2(Contact, Feet - 64), CuteUI.Up); SetMode(Mode.Open); }
+                    else if (!bracing) p -= 1.1f * dt;   // 확 밀린다 (0.35초 동안 많이)
+                }
                 if (modeT <= 0f)
                 {
-                    if (mode == Mode.Push) SetMode(UnityEngine.Random.value < .65f ? Mode.Crouch : Mode.Push);
+                    if (mode == Mode.Push) { float k = UnityEngine.Random.value; SetMode(k < .4f ? Mode.Crouch : k < .78f ? Mode.Windup : Mode.Push); }
                     else if (mode == Mode.Crouch) { SetMode(Mode.Dodge); Burst(Contact + 14, Feet - 2, 5, new Color32(214, 202, 180, 255), 40f, 20f); }
                     else if (mode == Mode.Dodge) { SetMode(Mode.Open); Pop("기우뚱", new Vector2(Contact + 20, Feet - 64), CuteUI.Up); }
+                    else if (mode == Mode.Windup) SetMode(Mode.Shove);
+                    else if (mode == Mode.Shove) { stumble = .6f; Pop("밀렸다…", new Vector2(Contact - 20, Feet - 64), CuteUI.Down); SetMode(Mode.Push); }
                     else SetMode(Mode.Push);
                 }
                 if (p >= 1f || p <= -1f || roundT >= RoundTime)
@@ -161,7 +172,19 @@ namespace PocketCaravan
                 float deck = H - 60f;   // 다리 걷는 면 (배경 36줄 × 2)
                 bool falling = mode == Mode.Fall && roundOver;
                 // 나와 상대
-                float meX = Contact - 15f - stumble * 6f, foeX = Contact + 15f;
+                float meX = Contact - 15f - stumble * 6f, foeX = Contact + 15f + (mode == Mode.Windup ? 5f : mode == Mode.Shove ? -6f : 0f);
+                // 다리 끝 말뚝 (여기 밖으로 밀리면 운하로) · 가운데 흰 발자국 (옛 다리 싸움의 출발 자리)
+                // 12/06 점검: 갈색 말뚝이 뒤 건물 문과 똑같아 보여서 베네치아 줄무늬 말뚝(팔리나)으로 그린다
+                var red = new Color32(204, 72, 64, 255); var white = new Color32(248, 244, 236, 255); var gold = new Color32(246, 196, 72, 255);
+                foreach (float ex in new[] { W / 2f - 128f, W / 2f + 128f })
+                {
+                    G.F(ex - 4f, deck - 30f, 8f, 31f, Ink);
+                    for (int k = 0; k < 5; k++) G.F(ex - 3f, deck - 29f + k * 6f, 6f, 6f, k % 2 == 0 ? red : white);
+                    G.F(ex - 4f, deck - 34f, 8f, 4f, Ink); G.F(ex - 3f, deck - 33f, 6f, 3f, gold);
+                }
+                // 가운데 출발 금 (판마다 여기서 맞붙는다)
+                var mark = new Color32(150, 128, 116, 255);
+                G.F(W / 2f - 1f, deck - 1f, 2f, 5f, mark);
                                 string foe = Foes[Mathf.Min(round, Rounds - 1)];
                 bool step = pushAnim > .5f || (mode == Mode.Push && G.Blink(0) && Playing && !finished);
                 if (falling && !meFell) DrawFall(foe + "_l0", foeX + 10f, deck, true);
@@ -170,9 +193,17 @@ namespace PocketCaravan
                     // 12/06 점검: 몸을 낮추는 게 잘 안 보여서 납작하게 웅크린다 (그다음에 옆으로 비킨다)
                     G.Shadow(foeX, deck - 2, 22);
                     float sq = mode == Mode.Crouch ? .8f : mode == Mode.Dodge ? .9f : 1f;
-                    G.Put(V($"People/{foe}_l{(step && mode == Mode.Push ? 1 : 0)}"), foeX + (mode == Mode.Dodge ? 12f : mode == Mode.Crouch ? 3f : 0f), deck, 2f, false, 2f - sq, sq);
+                    float sx = mode == Mode.Windup ? .9f : 2f - sq, sy = mode == Mode.Windup ? 1.06f : sq;   // 뒤로 젖히면 길쭉하게
+                    G.Put(V($"People/{foe}_l{(step && mode == Mode.Push ? 1 : 0)}"), foeX + (mode == Mode.Dodge ? 12f : mode == Mode.Crouch ? 3f : 0f), deck, 2f, false, sx, sy);
                 }
-                if (falling && meFell) DrawFallMe(meX - 10f, deck); else Me(meX, deck, step);
+                if (falling && meFell) DrawFallMe(meX - 10f, deck);
+                else if (bracing && !finished)
+                {   // 뒤발로 버틴다: 몸을 낮추고 조금 뒤로
+                    var pc = PlayerController.Instance; var fr = pc != null && pc.anim != null ? pc.anim.frames : null;
+                    G.Shadow(meX - 3f, deck - 2, 22);
+                    if (fr != null && fr.Length >= 16) G.Put(fr[3 * 4], meX - 3f, deck, 2f, false, 1.08f, .9f); else Me(meX, deck, false);
+                }
+                else Me(meX, deck, step);
                 // 앞쪽 운하의 곤돌라 두 척과 구경꾼
                 Boat(70f, 0, false); Boat(W - 70f, 2, true);
                 Overlay();

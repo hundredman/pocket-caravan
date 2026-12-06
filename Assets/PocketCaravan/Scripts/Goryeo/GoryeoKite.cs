@@ -21,7 +21,7 @@ namespace PocketCaravan
             public override string MapSprite => "Pastimes/child";
             public override string Title => "연날리기";
             public override string Where => "언덕 풀밭 · 방패연";
-            public override string Hint => "Space를 꾹 누르면 줄을 감아 연이 올라요. 오래 감거나 센 바람에 감으면 빙글! 풀이 눕는 걸 보고 바람을 읽어요.";
+            public override string Hint => "연이 먼 산 위에 떠 있는 동안 점수가 올라요. Space를 꾹 누르면 줄을 감아 오르고, 오래 감거나 센 바람(풀이 누움)에 감으면 빙글!";
             protected override string Greeter => "연 날리던 아이";
             protected override string KeyHint => "Space 꾹";
             protected override string Greeting => "제 방패연 띄워 볼래요? 저 산 너머까지 올리면 최고예요.\n바람이 셀 땐 줄을 풀어 줘야 해요. 안 그러면 빙글 돌아요!";
@@ -107,6 +107,7 @@ namespace PocketCaravan
                 if (h >= High)
                 {
                     float before = highT; highT += dt;
+                    Cheer(.15f);   // 12/06 2차 점검: 점수가 오르는 동안 아이들이 계속 폴짝 (화면만 봐도 지금 오르는 줄 안다)
                     if (Mathf.FloorToInt(highT / 5f) > Mathf.FloorToInt(before / 5f)) { Cheer(); Pop(Shouts[Random.Range(0, Shouts.Length)], new Vector2(70f + Random.Range(0, 3) * 50f, Back - 56f), CuteUI.Text); Sfx.Play("coin", .35f); }
                 }
             }
@@ -170,6 +171,7 @@ namespace PocketCaravan
                     float sx = spin > 0f ? Mathf.Cos(spin * 18f) : 1f;
                     var kite = Art("Pastimes/kite");
                     Put(kite, kp.x, kp.y, 2f, sx < 0f, Mathf.Max(.15f, Mathf.Abs(sx)), 1f);
+                    if (h >= High && spin <= 0f && Blink(0)) { F(kp.x + 12f, kp.y - 24f, 2f, 2f, Gold); F(kp.x - 13f, kp.y - 10f, 2f, 2f, Gold); }   // 산 위에 떴을 때 반짝
                     // 꼬리 (바람에 날린다)
                     for (int i = 1; i <= 5; i++)
                         F(kp.x - i * 3f + Mathf.Sin(tau * 8f - i) * 1.5f, kp.y + i * 3f - 1f, 2f, 2f, i % 2 == 0 ? Red : new Color32(64, 104, 150, 255));

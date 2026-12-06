@@ -76,6 +76,7 @@ namespace PocketCaravan
                 if (Up(next) > .2f)
                 {
                     at = next; crossed++; Sfx.Play("step", .4f);
+                    { var sp = Stand(at); Burst(sp.x, sp.y, 3, new Color32(246, 196, 72, 255), 30f, 30f, 2f); }   // 12/06 2차 점검: 건널 때마다 점수가 오르는 게 보이게
                     // 뱃머리 노까지 건너면 뱃전을 타고 고물로 돌아가 다시 건넌다.
                     // (12/06 녹화 점검: 거꾸로 건너면 노 물결을 거슬러 틈이 계속 좁아져 빠지기만 했다)
                     if (at == Oars - 1) { rows++; backT = .9f; Pop($"{rows}줄!", new Vector2(Stand(at).x, 30), CuteUI.Up); Cheer(); }
