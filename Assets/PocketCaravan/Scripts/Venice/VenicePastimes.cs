@@ -65,10 +65,10 @@ namespace PocketCaravan
             public override string ActionVerb => "말 걸기";
             public override string Title => "다리 위 밀어내기";
             public override string Where => "리알토 운하 다리";
-            public override string Hint => "→를 연타해 밀어요. 상대가 몸을 뒤로 젖히면 ←를 꾹 눌러 버티고, 몸을 낮추면 손을 멈춰요. 다리 끝 말뚝 밖으로 밀어내면 이겨요.";
+            public override string Hint => "→ 연타로 밀어요. 상대가 몸을 뒤로 젖히면(!) 곧 달려드니 Space를 꾹 눌러 버텨요. 버티면 상대가 휘청해요. 말뚝 밖으로 밀면 이겨요.";
             public override string MapPerson => "People/boatwright_d0";
             protected override string Greeter => "다리 위 조선공";
-            protected override string KeyHint => "→ 밀기 · ← 버티기";
+            protected override string KeyHint => "→ 밀기 · Space 버티기";
             protected override string Greeting => "니콜로티 어부들이 또 다리를 막았어요.\n우리 편으로 한판 밀어 볼래요? 주먹은 안 써요. 물에 빠뜨리면 이겨요.";
 
             const int Rounds = 3;
@@ -76,7 +76,7 @@ namespace PocketCaravan
             static readonly string[] FoeNames = { "니콜로티 어부", "니콜로티 뱃사람", "니콜로티 짐꾼" };
             static readonly float[] FoeForce = { .3f, .38f, .46f };    // 상대가 미는 힘 (초당)
             const float Push = .045f, RoundTime = 15f;
-            enum Mode { Push, Crouch, Dodge, Windup, Shove, Open, Fall }
+            enum Mode { Push, Windup, Shove, Open, Fall }
             Mode mode; float modeT, p, roundT, stumble, fallT, pushAnim; int round, wins; bool meFell, roundOver, bracing, braced;
             float autoNext;
 #pragma warning disable 0649
@@ -88,23 +88,24 @@ namespace PocketCaravan
             void SetMode(Mode m)
             {
                 mode = m;
-                modeT = m == Mode.Push ? UnityEngine.Random.Range(1.1f, 2.3f) - round * .15f : m == Mode.Crouch ? .5f - round * .05f : m == Mode.Dodge ? .55f
+                modeT = m == Mode.Push ? UnityEngine.Random.Range(1.1f, 2.3f) - round * .15f
                       : m == Mode.Windup ? .6f - round * .06f : m == Mode.Shove ? .35f : m == Mode.Open ? .6f : 1.2f;
                 if (m == Mode.Shove) braced = false;
             }
-            // 12/06 2차 점검(은샘: 키마다 뜻이 있어야): → = 앞으로 밀기(연타), ← = 뒤발로 버티기(누르고 있기).
-            // 상대는 그냥 밀기 → 몸을 뒤로 젖혔다가 확 밀치기(버티면 상대가 휘청해 크게 밀린다) · 몸을 낮췄다가 옆으로 비키기(그때 밀면 내가 휘청) 중 하나를 한다.
+            // 12/06 3차 점검(은샘: ←가 왜 버티기인지, 멈추기가 왜 필요한지 모르겠다): 몸 낮추기·멈추기를 없애고 키를 둘로 정리.
+            // → = 앞으로 밀기(연타), Space = 발을 딛고 버티기(꾹). 상대는 가끔 몸을 뒤로 젖혔다가(머리 위 !) 확 달려든다.
+            // 그때 버티고 있으면 상대가 휘청해 잠깐 두 배로 밀 수 있고, 못 버티면 크게 밀린다. 버티는 동안은 못 민다.
             int Pushed()
             {
                 if (autoForTest)
                 {
-                    if (Time.unscaledTime < autoNext || mode == Mode.Crouch || mode == Mode.Dodge || mode == Mode.Shove || (mode == Mode.Windup && modeT < .25f)) return 0;
+                    if (Time.unscaledTime < autoNext || mode == Mode.Shove || (mode == Mode.Windup && modeT < .25f)) return 0;
                     autoNext = Time.unscaledTime + UnityEngine.Random.Range(.08f, .13f);
                     return 1;
                 }
                 return InputReader.MovePressed().x > 0 ? 1 : 0;
             }
-            bool Brace() => autoForTest ? mode == Mode.Shove || (mode == Mode.Windup && modeT < .25f) : InputReader.MoveVector().x < -.5f;
+            bool Brace() => autoForTest ? mode == Mode.Shove || (mode == Mode.Windup && modeT < .25f) : InputReader.SpaceHeld();
             protected override void Tick(float dt)
             {
                 stumble = Mathf.Max(0f, stumble - dt * 2.5f); pushAnim = Mathf.Max(0f, pushAnim - dt * 6f);
@@ -119,25 +120,17 @@ namespace PocketCaravan
                 bracing = Brace();
                 if (!bracing && Pushed() > 0)
                 {
-                    if (mode == Mode.Dodge)
-                    {   // 상대가 비켜선 자리를 밀어 버렸다: 앞으로 휘청
-                        p -= .2f; stumble = 1f; Shake(.8f); Sfx.Play("bump", .5f);
-                        Pop("휘청!", new Vector2(Contact - 20, Feet - 64), CuteUI.Down);
-                        SetMode(Mode.Push);
-                    }
-                    else { p += mode == Mode.Open ? Push * 2.2f : Push; pushAnim = 1f; Sfx.Play("step", .25f); }
+                    p += mode == Mode.Open ? Push * 2.2f : Push; pushAnim = 1f; Sfx.Play("step", .25f);
                 }
                 if (mode == Mode.Push) p -= FoeForce[round] * (bracing ? .5f : 1f) * dt;
                 if (mode == Mode.Shove)
                 {
-                    if (bracing && !braced) { braced = true; Sfx.Play("bump", .4f); Pop("버텼다!", new Vector2(Contact, Feet - 64), CuteUI.Up); SetMode(Mode.Open); }
+                    if (bracing && !braced) { braced = true; Sfx.Play("bump", .4f); Pop("버텼다! 지금 밀어!", new Vector2(Contact, Feet - 64), CuteUI.Up); SetMode(Mode.Open); }
                     else if (!bracing) p -= 1.1f * dt;   // 확 밀린다 (0.35초 동안 많이)
                 }
                 if (modeT <= 0f)
                 {
-                    if (mode == Mode.Push) { float k = UnityEngine.Random.value; SetMode(k < .4f ? Mode.Crouch : k < .78f ? Mode.Windup : Mode.Push); }
-                    else if (mode == Mode.Crouch) { SetMode(Mode.Dodge); Burst(Contact + 14, Feet - 2, 5, new Color32(214, 202, 180, 255), 40f, 20f); }
-                    else if (mode == Mode.Dodge) { SetMode(Mode.Open); Pop("기우뚱", new Vector2(Contact + 20, Feet - 64), CuteUI.Up); }
+                    if (mode == Mode.Push) { float k = UnityEngine.Random.value; SetMode(k < .6f ? Mode.Windup : Mode.Push); }
                     else if (mode == Mode.Windup) SetMode(Mode.Shove);
                     else if (mode == Mode.Shove) { stumble = .6f; Pop("밀렸다…", new Vector2(Contact - 20, Feet - 64), CuteUI.Down); SetMode(Mode.Push); }
                     else SetMode(Mode.Push);
@@ -192,9 +185,13 @@ namespace PocketCaravan
                 {
                     // 12/06 점검: 몸을 낮추는 게 잘 안 보여서 납작하게 웅크린다 (그다음에 옆으로 비킨다)
                     G.Shadow(foeX, deck - 2, 22);
-                    float sq = mode == Mode.Crouch ? .8f : mode == Mode.Dodge ? .9f : 1f;
-                    float sx = mode == Mode.Windup ? .9f : 2f - sq, sy = mode == Mode.Windup ? 1.06f : sq;   // 뒤로 젖히면 길쭉하게
-                    G.Put(V($"People/{foe}_l{(step && mode == Mode.Push ? 1 : 0)}"), foeX + (mode == Mode.Dodge ? 12f : mode == Mode.Crouch ? 3f : 0f), deck, 2f, false, sx, sy);
+                    float sx = mode == Mode.Windup ? .9f : mode == Mode.Open ? 1.04f : 1f, sy = mode == Mode.Windup ? 1.06f : mode == Mode.Open ? .96f : 1f;   // 뒤로 젖히면 길쭉하게, 휘청하면 납작
+                    G.Put(V($"People/{foe}_l{(step && mode == Mode.Push ? 1 : 0)}"), foeX + (mode == Mode.Open && G.Blink(0) ? 2f : 0f), deck, 2f, false, sx, sy);
+                    if (mode == Mode.Windup && Playing)
+                    {   // 달려들 낌새: 머리 위 빨간 느낌표
+                        float ex = foeX + 2f, ey = deck - 64f + (G.Blink(0) ? -1f : 0f);
+                        G.F(ex - 2f, ey - 1f, 5f, 12f, Ink); G.F(ex - 1f, ey, 3f, 7f, Red); G.F(ex - 1f, ey + 8f, 3f, 2f, Red);
+                    }
                 }
                 if (falling && meFell) DrawFallMe(meX - 10f, deck);
                 else if (bracing && !finished)
