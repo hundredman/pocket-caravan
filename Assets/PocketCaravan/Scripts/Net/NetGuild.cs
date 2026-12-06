@@ -42,6 +42,8 @@ namespace PocketCaravan
         const float LetterDelay = 1.6f, ReplyDelay = 1.0f, MarkRange = 14f, DuetWindow = 6f, DuetRange = 4f, PhotoRange = 4.5f, CountSeconds = 3.6f;
         const string Clerk = "상인회 접수원 라일라", Chief = "만국 상인회장 아지즈 드림";
         const string StepKey = "net:guild:step", WelcomeKey = "net:guild:welcomed";
+        /// <summary>12/06 은샘: 초대장에서 [출발]을 눌렀다 (순간 이동이든 걸어가기든). 없으면 초대장을 보류 중 → 왼쪽 초대장 봉투</summary>
+        const string DepartedKey = "net:guild:departed";
 
         public enum Task { Duet, Gift, Stack, Photo }
         static readonly string[] TaskKeys = { "net:guild:duet", "net:guild:gift", "net:guild:stack", "net:guild:photo" };
@@ -60,7 +62,9 @@ namespace PocketCaravan
         {
             "바다 건너, 사막 건너. 네 지방 상인이 모두 모이는 만국 장터에 큰 장이 섰습니다.",
             "상인회 패는 장부가 아니라 사람으로 얻는 법이지요. 장터 사람들과 함께 춤추고, 선물을 나누고, 놀이판에서 솜씨를 겨루고, 기념 사진도 남겨 보세요. 할 일은 수첩에 적어 두었습니다.",
-            $"첫 일감도 하나 맡깁니다. 고향 상인회가 보내는 {Parcel}를 만국 장터 상인회 마당의 라일라에게 배달해 주세요. 만국 장터는 지도 한가운데. 가는 길의 마을과 사람들도 천천히 둘러보며 오세요.",
+            $"첫 일감도 하나 맡깁니다. 고향 상인회가 보내는 {Parcel}를 만국 장터 상인회 마당의 라일라에게 배달해 주세요. 만국 장터는 지도 한가운데에 있습니다.",
+            // 12/06 은샘: 순간 이동의 개연성 (아라비아 양탄자 마법 → 고향 탈것이 하늘을 난다). 걸어가고 싶으면 넣어 두기(보류)
+            "이 초대장 봉인에는 아라비아 양탄자 장인의 마법이 깃들어 있습니다. [바로 이동]을 누르면 고향의 탈것이 하늘을 날아 장터 분수 앞까지 모셔다 드립니다. 천천히 걸어오고 싶다면 초대장을 넣어 두셔도 됩니다.",
         };
 
         /// <summary>배달할 고향 특산품 꾸러미 (출신마다)</summary>
@@ -329,10 +333,11 @@ namespace PocketCaravan
 #endif
         }
 
-        /// <summary>초대장 [꾸러미 들고 출발!]: 만국 장터 분수 앞으로 순간 이동 (NetGuildWarp). 못 하면 예전처럼 걸어간다 (길 안내 화살표·목표 줄)</summary>
+        /// <summary>초대장 [꾸러미 들고 바로 이동!]: 만국 장터 분수 앞으로 순간 이동 (NetGuildWarp). 못 하면 예전처럼 걸어간다 (길 안내 화살표·목표 줄)</summary>
         static void Depart()
         {
             if (inst != null) inst.CloseLetter();
+            if (GM != null) GM.SetMemo(DepartedKey, 1f);   // 12/06 보류 아이콘을 거둔다 (출발은 한 번만)
             Sfx.Play("accept");
             // 12/05 은인: 걸어가지 않고 만국 장터 분수 앞으로 휘리릭 순간 이동 (플레이어들이 자연스럽게 분수 앞에 모이게). 도착 알림은 OnMap이 띄운다
             if (NetGuildWarp.Go(AtBazaar ? (System.Action)(() => Notify.Event($"분수 앞에 도착! 남쪽 상인회 안뜰의 라일라에게 {Parcel}를 전해요", 5f)) : null)) return;
@@ -995,6 +1000,54 @@ namespace PocketCaravan
             if (letter == Letter.Invite) Depart(); else CloseLetter();
         }
 
+        /// <summary>12/06 은샘: 초대장 보류 (✕·Esc). 왼쪽 할 일 카드 밑 초대장 봉투를 누르면 다시 열어 출발할 수 있다. 게임을 꺼도 남는다</summary>
+        void Hold()
+        {
+            if (letter != Letter.Invite) return;
+            CloseLetter();
+            Sfx.Play("cancel");
+            Notify.Event("초대장을 넣어 두었다 · 왼쪽 초대장 봉투를 누르면 다시 볼 수 있어요", 4f);
+        }
+
+        /// <summary>12/06 초대장을 받고 아직 출발도, 라일라에게 전하기도 안 했다 (보류 중 · 출발 전에 게임을 끈 경우 포함)</summary>
+        static bool InviteHeld => Step == 1 && GM != null && GM.GetMemo(DepartedKey) < 1f && GM.GetMemo(WelcomeKey) < 1f;
+
+        static readonly Color32 FlapLine = new Color32(196, 150, 104, 255);   // 봉투 덮개 접힌 선
+
+        /// <summary>12/06 은샘: 보류한 초대장은 왼쪽 할 일 카드 밑에 편지 봉투로 (메뉴 단추와 다른 모양). 누르면 초대장을 다시 연다</summary>
+        void DrawHeldIcon()
+        {
+            var card = TaskCard.Current;
+            float top = card.height > 0f ? card.yMax + 6f : 50f;
+            const float w = 58f, h = 34f;
+            float now = Time.unscaledTime;
+            // 4초마다 한 번 살짝 들썩 (눈에 띄되 귀찮지 않게)
+            float k = Mathf.Repeat(now, 4f);
+            float hop = k < .5f ? Mathf.Round(Mathf.Sin(k / .5f * Mathf.PI * 2f) * 2f) : 0f;
+            var r = new Rect(6f, Mathf.Round(top) - Mathf.Abs(hop), w, h);
+            var hit = new Rect(r.x, Mathf.Round(top) - 2f, w, h + 2f);
+            bool hover = hit.Contains(Event.current.mousePosition);
+            ScreenZones.Mark("guild.invite", hit);
+            // 봉투 몸통
+            CuteUI.Box(r, 3, hover ? CuteUI.Paper : CuteUI.Paper2, CuteUI.Ink, 1, 2, CuteUI.SoftShadow);
+            // 덮개 (V자 접힌 선)
+            float cx = Mathf.Round(r.center.x), fy = r.y + 1f, depth = 13f;
+            for (int i = 0; i <= (int)depth; i++)
+            {
+                float t = i / depth, xL = Mathf.Round(Mathf.Lerp(r.x + 1f, cx, t)), xR = Mathf.Round(Mathf.Lerp(r.xMax - 2f, cx, t)), y = Mathf.Round(fy + i);
+                CuteUI.Fill(new Rect(xL, y, Mathf.Max(1f, xR - xL + 1f), 1f), CuteUI.Paper);
+                CuteUI.Fill(new Rect(xL, y, 2f, 1f), FlapLine);
+                CuteUI.Fill(new Rect(xR - 1f, y, 2f, 1f), FlapLine);
+            }
+            // 빨간 밀랍 봉인
+            CuteUI.Circle(cx - 7f, fy + depth - 7f, 14, CuteUI.Alert, CuteUI.Ink, 1);
+            var sp = CuteUI.PicSize(CuteUI.Pic.Star4); CuteUI.Icon(CuteUI.Pic.Star4, cx - Mathf.Floor(sp.x / 2f), fy + depth - Mathf.Floor(sp.y / 2f), 1, CuteUI.White);
+            CuteUI.LabelCenter(cx, r.yMax - 7f, "초대장", CuteUI.Text, true, true);
+            // 옆에 짧은 말 (마우스를 올리면)
+            if (hover) CuteUI.Label(r.xMax + 5f, r.center.y, "눌러서 다시 보기", CuteUI.Sub, true);
+            if (CuteUI.Hit(hit, GUIContent.none, GUIStyle.none)) { QuestFocus.Set(QuestFocus.Kind.Event); OpenLetter(Letter.Invite); }
+        }
+
         void CloseLetter()
         {
             if (letter == Letter.None) return;
@@ -1143,7 +1196,7 @@ namespace PocketCaravan
             bool ok = InputReader.InteractPressed(), no = InputReader.CancelPressed();
             if (letter != Letter.None && Time.frameCount > letterFrame && now - letterAt > .3f)
             {
-                if (no) { if (letter == Letter.Invite) Depart(); else CloseLetter(); }   // Esc: 읽지 않고 바로 (전과 같다)
+                if (no) { if (letter == Letter.Invite) Hold(); else CloseLetter(); }   // 12/06 Esc: 초대장은 보류 (왼쪽 봉투로 다시 연다), 답장은 닫기
                 else if (ok) LetterNext();
             }
             if (signing && Time.frameCount > signFrame && now - signAt > .3f)
@@ -1182,6 +1235,7 @@ namespace PocketCaravan
             if (shot != Shot.None) { GUI.depth = -30; DrawPhoto(); return; }
             if (book != Book.None) { GUI.depth = -30; DrawBook(); return; }
             GUI.depth = -4;
+            if (InviteHeld) DrawHeldIcon();
             if (!PillShowing) return;
             var pill = DrawPill();
             if (CuteUI.Hit(pill, GUIContent.none, GUIStyle.none)) wantBook = true;   // 위 알약을 누르면 수첩
@@ -1201,10 +1255,11 @@ namespace PocketCaravan
             int page = Mathf.Clamp(letterPage, 0, pages.Length - 1); bool last = page == pages.Length - 1;
             float lineH = CuteUI.WrapHeight("가", inner), body = 0f;
             foreach (var pg in pages) body = Mathf.Max(body, pg.Count * lineH);   // 가장 긴 장에 맞춰 창 높이를 고정 (장을 넘겨도 창이 안 움직이게)
-            float h = 26f + 18f + body + 6f + 22f + 26f + 14f + 8f;
+            float h = 26f + 18f + body + 12f + 28f + 26f + 14f + 8f;
             var r = new Rect(Mathf.Round((W - w) / 2f), Mathf.Round((H - h) / 2f + (1f - ease) * 18f), w, h);
             CuteUI.Window(r);
             CuteUI.TitlePlate(r.center.x, r.y - 11f, invite ? "만국 상인회 초대장" : "만국 상인회 답장");
+            if (invite && CuteUI.CloseButton(r.xMax - 15f, r.y - 7f)) { Hold(); GUI.color = old; return; }   // 12/06 은샘: ✕ = 보류
             float x = r.x + 20f, y = r.y + 22f;
             if (page == 0) CuteUI.Label(x, y + 7f, PlayerName + " 님께", CuteUI.Text, false, true);
             CuteUI.LabelRight(r.xMax - 20f, y + 7f, $"{page + 1} / {pages.Length}", CuteUI.Sub, true);
@@ -1217,7 +1272,7 @@ namespace PocketCaravan
                 CuteUI.Label(x, y + i * lineH + lineH / 2f, left >= line.Length ? line : line.Substring(0, left), CuteUI.Text);
                 left -= line.Length;
             }
-            y += body + 6f;
+            y += body + 12f;   // 12/06 은샘: 글과 봉인 사이를 조금 띄운다
             // 서명 + 봉인 (마지막 장을 다 읽으면)
             if (last && typed)
             {
@@ -1225,9 +1280,9 @@ namespace PocketCaravan
                 CuteUI.LabelRight(r.xMax - 20f, y + 8f, Chief, CuteUI.Sub, true);
                 NetGuildArt.Seal(r.xMax - 20f - sigW - 18f, y + 8f);
             }
-            y += 24f;
-            if (CuteUI.Button(new Rect(x, y, inner, 22f), !last ? "다음 장" : invite ? "꾸러미 들고 출발!" : "라일라에게 가기")) LetterNext();
-            CuteUI.LabelCenter(r.center.x, y + 33f, !typed ? "Space 한 번에 보기" : !last ? "Space 다음 장" : invite ? "Space 출발 · 길 안내 화살표를 따라 걸어가요" : "Space 닫기", CuteUI.Sub, true);
+            y += 30f;   // 12/06 봉인과 단추 사이도
+            if (CuteUI.Button(new Rect(x, y, inner, 22f), !last ? "다음 장" : invite ? "꾸러미 들고 바로 이동!" : "라일라에게 가기")) LetterNext();
+            CuteUI.LabelCenter(r.center.x, y + 33f, !typed ? "Space 한 번에 보기" : !last ? "Space 다음 장" : invite ? "Space 바로 이동 · Esc 보류" : "Space 닫기", CuteUI.Sub, true);
             GUI.color = old;
         }
 
@@ -1495,7 +1550,7 @@ namespace PocketCaravan
             if (word.Contains("순간")) { NetGuildWarp.OpenPreview(); return true; }   // 12/05 "/상인회 순간이동": 순간 이동 화면 미리보기
             if (word.Contains("처음"))
             {
-                GM.ClearMemo(StepKey); GM.ClearMemo(WelcomeKey);
+                GM.ClearMemo(StepKey); GM.ClearMemo(WelcomeKey); GM.ClearMemo(DepartedKey);
                 foreach (var k in TaskKeys) GM.ClearMemo(k);
                 foreach (var k in OldKeys) GM.ClearMemo(k);
                 ResetStatics();
