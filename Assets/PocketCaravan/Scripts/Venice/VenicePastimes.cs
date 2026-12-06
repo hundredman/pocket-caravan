@@ -15,6 +15,7 @@ namespace PocketCaravan
     /// 2) 과녁 석궁 (산 에라스모): 1299년 리도에 생긴 과녁터처럼 둑의 과녁에 다섯 발. 깃발로 바람을 읽고 ←→로 겨눠 Space.
     ///    겨눈 곳만 보이고, 바람에 밀려 맞을 자리는 보이지 않는다.
     /// 3) 마리아 축제 배 꾸미기 (부라노): 앞 배 장식을 보고 내 배에 같은 차례로 건다(기억). 맞히면 장식이 하나씩 는다.
+    /// 4) 바다 반지 던지기 (키오자): 센사 축제에 물길 말뚝 둘 사이로 놋쇠 고리를 던진다. 고리는 늘 같은 거리에 떨어지니 다가오는 말뚝을 보고 미리 던진다.
     /// 시작: 다리 위 조선공, 과녁터 경비에게 말을 걸면 시작한다. 저장: 공용 메모 "venice:pastime:이름:day" · ":best".
     /// 근거·출처: 놀이 후보 문서(https://claude.ai/artifact/8dWgAWedwx8ohEkxgW5nT3).
     /// </summary>
@@ -67,7 +68,7 @@ namespace PocketCaravan
             public override string Hint => "←와 →를 번갈아 눌러 밀어붙여요. 상대가 몸을 낮추면 손을 멈춰요. 세 사람을 운하에 빠뜨리면 이겨요.";
             public override string MapPerson => "People/boatwright_d0";
             protected override string Greeter => "다리 위 조선공";
-            protected override string KeyHint => "← →";
+            protected override string KeyHint => "← → 번갈아";
             protected override string Greeting => "니콜로티 어부들이 또 다리를 막았어요.\n우리 편으로 한판 밀어 볼래요? 주먹은 안 써요. 물에 빠뜨리면 이겨요.";
 
             const int Rounds = 3;
@@ -161,10 +162,16 @@ namespace PocketCaravan
                 bool falling = mode == Mode.Fall && roundOver;
                 // 나와 상대
                 float meX = Contact - 15f - stumble * 6f, foeX = Contact + 15f;
-                float crouch = mode == Mode.Crouch ? 5f : mode == Mode.Dodge ? 3f : 0f;   // 몸을 낮춘다 (그다음에 옆으로 비킨다)
-                string foe = Foes[Mathf.Min(round, Rounds - 1)];
+                                string foe = Foes[Mathf.Min(round, Rounds - 1)];
                 bool step = pushAnim > .5f || (mode == Mode.Push && G.Blink(0) && Playing && !finished);
-                if (falling && !meFell) DrawFall(foe + "_l0", foeX + 10f, deck, true); else if (!finished) { G.Shadow(foeX, deck - 2, 22); Pic($"People/{foe}_l{(step ? 1 : 0)}", foeX + (mode == Mode.Dodge ? 10f : mode == Mode.Crouch ? 3f : 0f), deck + crouch); }
+                if (falling && !meFell) DrawFall(foe + "_l0", foeX + 10f, deck, true);
+                else if (!finished)
+                {
+                    // 12/06 점검: 몸을 낮추는 게 잘 안 보여서 납작하게 웅크린다 (그다음에 옆으로 비킨다)
+                    G.Shadow(foeX, deck - 2, 22);
+                    float sq = mode == Mode.Crouch ? .8f : mode == Mode.Dodge ? .9f : 1f;
+                    G.Put(V($"People/{foe}_l{(step && mode == Mode.Push ? 1 : 0)}"), foeX + (mode == Mode.Dodge ? 12f : mode == Mode.Crouch ? 3f : 0f), deck, 2f, false, 2f - sq, sq);
+                }
                 if (falling && meFell) DrawFallMe(meX - 10f, deck); else Me(meX, deck, step);
                 // 앞쪽 운하의 곤돌라 두 척과 구경꾼
                 Boat(70f, 0, false); Boat(W - 70f, 2, true);
@@ -499,6 +506,141 @@ namespace PocketCaravan
             }
         }
 
+        // ---------------- 4) 바다 반지 던지기 ----------------
+
+        /// <summary>
+        /// 바다 반지 던지기 (12/06): 센사(승천절) "바다와의 결혼"(1000년·1177년)에 도제가 리도 앞바다에 반지를 던진다.
+        /// 그날 상인 배들도 물길 말뚝(브리콜라) 둘 사이로 놋쇠 고리를 던져 한 해 뱃길 운을 빈다. 배는 물길을 따라 나아가고 말뚝 쌍이 차례로 지나간다.
+        /// Space를 누르면 고리를 던지고, 고리는 늘 같은 거리에 떨어진다(어디 떨어질지는 표시하지 않는다). 날아가는 동안 말뚝이 다가오니 미리 던져야 한다.
+        /// 말뚝 사이에 떨어지면 1점, 한가운데면 2점. 고리 8개.
+        /// </summary>
+        public class SeaRing : Stage
+        {
+            public override string Id => "searing";
+            public override string DisplayName => "센사 축제 사공";
+            public override string ActionVerb => "말 걸기";
+            public override string Title => "바다 반지 던지기";
+            public override string Where => "석호 물길 · 센사 축제";
+            public override string Hint => "Space로 놋쇠 고리를 던져 다가오는 말뚝 둘 사이에 넣어요. 고리는 늘 같은 거리에 떨어지니 미리 던져요. 한가운데면 2점. 고리 8개.";
+            public override string MapPerson => "People/gondolier_d0";
+            protected override string Greeter => "센사 축제 사공";
+            protected override string KeyHint => "Space";
+            protected override string Greeting => "오늘은 도제께서 바다에 반지를 던지는 날이에요.\n우리도 물길 말뚝 사이로 고리를 던져 뱃길 운을 빌어요. 한번 해 볼래요?";
+
+            const int Rings = 8; const float Flight = .85f, Length = 50f;
+            struct Gate { public float x, gap; public bool used; }
+            readonly List<Gate> gates = new List<Gate>();
+            float speed, nextGate, ringT = -1f, landShow, landX; int left, score, inGate, centers; string landKind = "";
+#pragma warning disable 0649
+            bool autoForTest;
+#pragma warning restore 0649
+            protected override string Status => $"남은 고리 {left} · 점수 {score} · 최고 {Best(Id)}";
+            protected override void Begin() { Fresh(); gates.Clear(); left = Rings; score = inGate = centers = 0; ringT = -1f; landShow = 0f; speed = 52f; nextGate = 0f; Spawn(W + 30f); }
+            float MeX => 104f;
+            float Deck => H - 14f;
+            Vector2 Hand => new Vector2(MeX + 10f, Deck - 26f);
+            float LandX => 236f;
+            float WaterY => H - 20f;
+            void Spawn(float x)
+            {
+                float gap = UnityEngine.Random.Range(54f, 72f) - Mathf.Min(12f, inGate * 1.5f);   // 넣을수록 좁은 물길
+                gates.Add(new Gate { x = x, gap = gap });
+                nextGate = UnityEngine.Random.Range(1.9f, 3.0f);
+            }
+            protected override void Tick(float dt)
+            {
+                landShow = Mathf.Max(0f, landShow - dt);
+                if (!Playing) return;
+                speed = Mathf.MoveTowards(speed, 52f + inGate * 4f, dt * 10f);   // 물살이 조금씩 빨라진다
+                for (int i = gates.Count - 1; i >= 0; i--) { var g = gates[i]; g.x -= speed * dt; gates[i] = g; if (g.x + g.gap < -20f) gates.RemoveAt(i); }
+                nextGate -= dt; if (nextGate <= 0f) Spawn(W + 30f);
+                if (ringT >= 0f)
+                {
+                    ringT += dt;
+                    if (ringT >= Flight) Land();
+                }
+                else if (left > 0)
+                {
+                    bool throwIt;
+                    if (autoForTest)
+                    {
+                        throwIt = false;
+                        foreach (var g in gates) if (!g.used && Mathf.Abs(g.x + g.gap / 2f - speed * Flight - LandX) < 3f) throwIt = UnityEngine.Random.value < .85f;
+                    }
+                    else throwIt = InputReader.InteractPressed();
+                    if (throwIt) { left--; ringT = 0f; Sfx.Play("open", .35f); }
+                }
+                if ((left == 0 && ringT < 0f && landShow <= 0f) || t - Ready >= Length) End();
+            }
+            void Land()
+            {
+                ringT = -1f; landX = LandX; landShow = 1f;
+                landKind = "miss";
+                for (int i = 0; i < gates.Count; i++)
+                {
+                    var g = gates[i];
+                    float l = g.x, rr = g.x + g.gap;
+                    if (Mathf.Abs(landX - l) < 9f || Mathf.Abs(landX - rr) < 9f) { landKind = "pole"; break; }   // 말뚝 묶음 폭 18
+                    if (landX > l && landX < rr && !g.used)
+                    {
+                        g.used = true; gates[i] = g; inGate++;
+                        bool mid = Mathf.Abs(landX - (l + g.gap / 2f)) <= g.gap * .18f;
+                        score += mid ? 2 : 1; if (mid) centers++;
+                        landKind = mid ? "center" : "in";
+                        break;
+                    }
+                }
+                if (landKind == "center") { Cheer(1.3f); Confetti(landX, WaterY - 30f); Sfx.Play("success", .55f); Pop("한가운데!", new Vector2(landX, WaterY - 46f), CuteUI.Up); }
+                else if (landKind == "in") { Cheer(); Sfx.Play("coin", .5f); Pop(Cheers[UnityEngine.Random.Range(0, Cheers.Length)], new Vector2(landX, WaterY - 46f), CuteUI.Up); }
+                else if (landKind == "pole") { Shake(.4f); Sfx.Play("bump", .45f); Pop("땡!", new Vector2(landX, WaterY - 46f), CuteUI.Down); }
+                else { Sfx.Play("drop", .35f); Pop("퐁당", new Vector2(landX, WaterY - 40f), CuteUI.Text); }
+            }
+            void End()
+            {
+                if (finished) return;
+                bool rec = SetBest(Id, score); grade = score >= 11 ? 3 : score >= 6 ? 2 : score >= 2 ? 1 : 0;
+                Finale(W / 2f, 40f);
+                int coins = score >= 2 ? Mathf.Min(25, score * 3) : 0;
+                if (coins > 0 && !DoneToday(Id)) { GameManager.I.Player.money += coins; MarkToday(Id); result = $"고리 {inGate}개가 물길에 들어갔다! 사공들이 {coins}냥을 모아 줬다."; Sfx.Play("levelup", .6f); }
+                else if (coins > 0) result = $"고리 {inGate}개가 물길에 들어갔다! (오늘 몫은 이미 받았다)";
+                else result = "말뚝이 오기 조금 전에 던져 보자. 고리는 늘 같은 데 떨어진다.";
+                if (centers >= 3) result += " 올해 뱃길은 탄탄하겠다!";
+                if (rec) result += " 최고 기록!";
+            }
+            protected override void Draw(Rect r)
+            {
+                Backdrop(r, "bg_ring");
+                float bob = Mathf.Round(Mathf.Sin(Time.unscaledTime * 2f) * 1.5f);
+                // 말뚝 (뒤쪽 것부터)
+                foreach (var g in gates)
+                {
+                    Pic("pole", g.x, H - 2f + Mathf.Round(Mathf.Sin(Time.unscaledTime * 1.6f + g.x * .05f)));
+                    Pic("pole", g.x + g.gap, H - 4f + Mathf.Round(Mathf.Sin(Time.unscaledTime * 1.6f + g.x * .05f + 1f)));
+                }
+                // 떨어진 자리의 물보라·물결
+                if (landShow > 0f)
+                {
+                    float s = 1f - landShow;
+                    if (landKind == "pole") Pic("ring", landX - 6f - s * 20f, WaterY - 20f + s * s * 40f);
+                    else Pic("splash_" + Mathf.Min(2, (int)(s / .12f)), landX, WaterY + 4f);
+                    if (landKind != "pole" && s < .6f && G.Blink(0)) G.F(landX - 1f, WaterY - 2f, 3f, 2f, Gold);
+                }
+                // 내 배: 고물의 사공, 이물에 선 나
+                Pic("People/gondolier_r" + (G.Blink(2) ? 1 : 0), MeX - 74f, Deck + bob);
+                Me(MeX, Deck + bob, ringT >= 0f && ringT < .15f, false);
+                Pic("boat", MeX - 40f, H - 2f + bob);
+                // 날아가는 고리 (일정한 포물선)
+                if (ringT >= 0f)
+                {
+                    float k = ringT / Flight;
+                    var a = Hand + new Vector2(0f, bob); var b = new Vector2(LandX, WaterY);
+                    var p = Vector2.Lerp(a, b, k); p.y -= Mathf.Sin(k * Mathf.PI) * 70f;
+                    Pic("ring", p.x, p.y + 5f);
+                }
+                Overlay();
+            }
+        }
+
         // ---------------- 자리 ----------------
 
         struct Place { public string map; public Type game; public Vector2Int at; }
@@ -508,6 +650,7 @@ namespace PocketCaravan
             new Place { map = "venice_rialto", game = typeof(BridgePush), at = new Vector2Int(42, 35) },
             new Place { map = "venice_santerasmo", game = typeof(Crossbow), at = new Vector2Int(33, 27) },
             new Place { map = "venice_burano", game = typeof(Marie), at = new Vector2Int(33, 36) },   // 북쪽으로 튀어나온 돌 부두 (바구니 옆)
+            new Place { map = "venice_chioggia", game = typeof(SeaRing), at = new Vector2Int(22, 12) },   // 남서쪽 나무 부두 끝 (배 타는 자리)
         };
         static bool Free(MapRoot mr, Vector3Int c) => mr.IsWalkable(c) && Interactable.At(c) == null;
         static Vector3? Near(MapRoot mr, Vector3Int want)
@@ -558,6 +701,7 @@ namespace PocketCaravan
             ActivityHints.Rules[typeof(BridgePush)] = _ => ("다리 위 밀어내기", DoneToday("bridge"));
             ActivityHints.Rules[typeof(Crossbow)] = _ => ("과녁 석궁", DoneToday("crossbow"));
             ActivityHints.Rules[typeof(Marie)] = _ => ("마리아 축제 배 꾸미기", DoneToday("marie"));
+            ActivityHints.Rules[typeof(SeaRing)] = _ => ("바다 반지 던지기", DoneToday("searing"));
             if (UnityEngine.Object.FindFirstObjectByType<Runner>() != null) return;
             var go = new GameObject("VenicePastimes");
             UnityEngine.Object.DontDestroyOnLoad(go);
