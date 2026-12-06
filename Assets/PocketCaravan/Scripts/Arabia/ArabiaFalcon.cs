@@ -26,7 +26,7 @@ namespace PocketCaravan
         public override string MapSprite => "";
         public override string Title => "매 부르기";
         public override string Where => "사막 언저리 · 미끼 훈련";
-        public override string Hint => "매가 미끼로 내리꽂을 때, 닿기 직전에 Space로 미끼를 당겨 올려요. 아슬아슬하게 스칠수록 점수가 더. 45초.";
+        public override string Hint => "매가 내리꽂을 때 미끼 둘레 큰 원 안에 들어오면 Space로 미끼를 당겨요. 빨간 작은 원 안이면 2점, 미끼에 닿으면 매가 낚아채요. 45초.";
         protected override string Greeter => "매 부리는 노인";
         protected override string Greeting => "이 녀석이 내 매 '바르크'라오. 미끼를 돌려 볼 텐가?\n닿기 직전에 휙 당겨야 해. 너무 이르면 시시해하고, 늦으면 낚아채 버리지.";
         protected override Sprite BgSprite(string bg) => A(bg);
@@ -152,6 +152,13 @@ namespace PocketCaravan
             var lp = Lure;
             int n = 14;
             for (int i = 0; i <= n; i++) { var p = Vector2.Lerp(Hand, lp, i / (float)n); G.F(p.x, p.y, 1f, 1f, new Color32(120, 84, 60, 255)); }
+            // 12/06 점검: 언제 당겨야 하는지 기준이 안 보여서, 매가 내리꽂는 동안 미끼 둘레에 두 원을 그린다
+            // 갈색 점선 원 = 여기 들어오면 당겨도 된다, 빨간 원 = 아슬아슬(2점). 매가 미끼에 닿으면 낚아챈다
+            if (ph == Phase.Stoop && Playing)
+            {
+                Ring(lp, PassFar, new Color32(120, 84, 60, 210), 36);   // 모래 위에서도 보이게 진한 갈색
+                Ring(lp, Close, new Color32(214, 84, 72, 255), 22);    // 아슬아슬 = 빨강
+            }
             // 매
             var fs = FalconSprite(out bool flip);
             if (ph == Phase.Feed)
@@ -165,6 +172,15 @@ namespace PocketCaravan
                 if (fs != null) G.Put(fs, pos.x, pos.y + fs.rect.height, 2f, flip);
             }
             Overlay();
+        }
+        static void Ring(Vector2 c, float rad, Color32 col, int dots)
+        {
+            float spin = Time.unscaledTime * .8f;
+            for (int i = 0; i < dots; i++)
+            {
+                float a = spin + i * Mathf.PI * 2f / dots;
+                G.F(c.x + Mathf.Cos(a) * rad - 1f, c.y + Mathf.Sin(a) * rad - 1f, 2f, 2f, col);
+            }
         }
         Sprite FalconSprite(out bool flip)
         {

@@ -25,7 +25,7 @@ namespace PocketCaravan
         public override string MapSprite => "";
         public override string Title => "노 위 걷기";
         public override string Where => "비르카 부두 · 긴 배";
-        public override string Hint => "앞 노가 물 위로 올라왔을 때 Space로 건너뛰어요. 뱃머리까지 건너면 고물로 돌아가 다시. 밟은 노가 잠기면 빠져요. 30초.";
+        public override string Hint => "앞 노의 날이 물 밖으로 나왔을 때(물방울이 떨어질 때) Space(또는 →)로 건너뛰어요. 선 노가 물에 잠기면 빠져요. 30초.";
         protected override string Greeter => "긴 배 키잡이";
         protected override string Greeting => "올라프 왕은 저어 가는 배의 노를 밟고 건넜대요.\n한번 해 볼래요? 노가 올라올 때 뛰어요.";
         protected override Sprite BgSprite(string bg) => Resources.Load<Sprite>("North/Pastimes/" + bg);
@@ -44,8 +44,10 @@ namespace PocketCaravan
         float PortX(int i) => 72f + i * 32f;
         const float PortY = 81f, WaterY = 92f;
         // 12/06 녹화 점검: 노가 짧아 배 안에 선 것처럼 보여서, 노를 길게 빼고 뱃전 밖 노 자루 중간에 선다
-        Vector2 Stand(int i) { float u = Up(i); return new Vector2(PortX(i) + 14f, PortY + 14f - 9f * u); }
-        Vector2 Tip(int i) { float u = Up(i); return new Vector2(PortX(i) + 26f, PortY + 26f - 16f * u); }
+        // 12/06 3차 점검: 노 날이 물 밖으로 나오는 때와 건널 수 있는 때(Up > .2)가 어긋나 기준이 흐렸다.
+        // 이제 노 날이 물 위로 나오면(물방울이 떨어지면) 건널 수 있고, 내가 선 노 자루가 물에 닿으면 빠진다.
+        Vector2 Stand(int i) { float u = Up(i); return new Vector2(PortX(i) + 14f, PortY + 8.6f - 10.8f * u); }
+        Vector2 Tip(int i) { float u = Up(i); return new Vector2(PortX(i) + 26f, PortY + 15f - 20f * u); }
 
         protected override void Tick(float dt)
         {
@@ -69,7 +71,7 @@ namespace PocketCaravan
                 return;
             }
             int next = at + 1;
-            bool press = hop <= 0f && (autoForTest ? Up(next) > .6f : InputReader.InteractPressed());   // 뛰는 중(0.2초)에는 다시 못 뛴다
+            bool press = hop <= 0f && (autoForTest ? Up(next) > .6f : InputReader.InteractPressed() || InputReader.MovePressed().x > 0);   // → 로도 뛴다(앞으로 가니까). 뛰는 중(0.2초)에는 다시 못 뛴다
             if (press)
             {
                 hop = 1f;
@@ -121,6 +123,11 @@ namespace PocketCaravan
                 for (int k = 0; k <= n; k++) { var p = Vector2.Lerp(a, b, k / (float)n); G.F(p.x - 2, p.y - 1, 4, 3, k == n ? OarDark : Oar); }
                 G.F(b.x - 3, b.y - 1, 6, 4, OarDark);                         // 노 날
                 if (b.y > WaterY && G.Blink(i)) G.F(b.x - 6, WaterY, 12, 1, new Color32(236, 246, 250, 255));
+                else if (b.y <= WaterY)
+                {   // 물 밖으로 나온 노 날: 물방울이 떨어진다 (= 건널 수 있다)
+                    float d = ((t * 3f + i * .37f) % 1f) * (WaterY - b.y);
+                    G.F(b.x - 1, b.y + 3 + d, 2, 2, new Color32(214, 236, 246, 255));
+                }
             }
             // 나: 노 위에 서 있거나, 빠져서 물에서 허우적
             if (falling)

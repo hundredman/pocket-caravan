@@ -552,7 +552,7 @@ namespace PocketCaravan
             public override string ActionVerb => "말 걸기";
             public override string Title => "바다 반지 던지기";
             public override string Where => "석호 물길 · 센사 축제";
-            public override string Hint => "Space로 놋쇠 고리를 던져 다가오는 말뚝 둘 사이에 넣어요. 고리는 늘 같은 거리에 떨어지니 미리 던져요. 한가운데면 2점. 고리 8개.";
+            public override string Hint => "Space로 고리를 던져 깃발 줄로 이은 말뚝 둘 사이에 넣어요. 고리는 늘 빨간 부표에 떨어지니 말뚝이 오기 전에 던져요. 한가운데 2점.";
             public override string MapPerson => "People/gondolier_d0";
             protected override string Greeter => "센사 축제 사공";
             protected override string KeyHint => "Space";
@@ -634,7 +634,7 @@ namespace PocketCaravan
                 int coins = score >= 2 ? Mathf.Min(25, score * 3) : 0;
                 if (coins > 0 && !DoneToday(Id)) { GameManager.I.Player.money += coins; MarkToday(Id); result = $"고리 {inGate}개가 물길에 들어갔다! 사공들이 {coins}냥을 모아 줬다."; Sfx.Play("levelup", .6f); }
                 else if (coins > 0) result = $"고리 {inGate}개가 물길에 들어갔다! (오늘 몫은 이미 받았다)";
-                else result = "말뚝이 오기 조금 전에 던져 보자. 고리는 늘 같은 데 떨어진다.";
+                else result = "말뚝이 부표에 오기 조금 전에 던져 보자. 고리는 늘 부표 자리에 떨어진다.";
                 if (centers >= 3) result += " 올해 뱃길은 탄탄하겠다!";
                 if (rec) result += " 최고 기록!";
             }
@@ -647,6 +647,25 @@ namespace PocketCaravan
                 {
                     Pic("pole", g.x, H - 2f + Mathf.Round(Mathf.Sin(Time.unscaledTime * 1.6f + g.x * .05f)));
                     Pic("pole", g.x + g.gap, H - 4f + Mathf.Round(Mathf.Sin(Time.unscaledTime * 1.6f + g.x * .05f + 1f)));
+                    // 12/06 점검: 어느 말뚝 둘이 한 물길인지 안 보여서, 한 쌍을 축제 깃발 줄로 잇는다 (넣은 물길은 깃발이 금빛)
+                    float y0 = H - 62f, y1 = H - 64f;
+                    for (int k = 0; k <= 12; k++)
+                    {
+                        float u = k / 12f, x = g.x + g.gap * u, y = Mathf.Lerp(y0, y1, u) + Mathf.Sin(u * Mathf.PI) * 6f;
+                        G.F(x, y, 2f, 1f, Ink);
+                        if (k > 0 && k < 12 && k % 2 == 0)
+                        {
+                            var fc = g.used ? Gold : (k / 2) % 2 == 0 ? Red : Foam;
+                            G.F(x - 1f, y + 1f, 4f, 3f, fc); G.F(x, y + 4f, 2f, 1f, fc);
+                        }
+                    }
+                }
+                // 고리가 떨어지는 자리 = 빨간 부표 (늘 여기 떨어진다. 말뚝이 다가오는 걸 보고 미리 던진다)
+                {
+                    float by = WaterY + 2f + Mathf.Round(Mathf.Sin(Time.unscaledTime * 2.4f) * 1f);
+                    G.F(LandX - 4f, by - 7f, 8f, 8f, Ink);
+                    G.F(LandX - 3f, by - 6f, 6f, 3f, Red); G.F(LandX - 3f, by - 3f, 6f, 3f, Foam);
+                    G.F(LandX - 1f, by - 10f, 2f, 3f, Ink);
                 }
                 // 떨어진 자리의 물보라·물결
                 if (landShow > 0f)

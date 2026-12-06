@@ -25,9 +25,9 @@ namespace PocketCaravan
         public override string MapSprite => "";
         public override string Title => "돌 들기";
         public override string Where => "농가 마당 · 들돌";
-        public override string Hint => "Space를 빠르게 눌러 돌을 안아 올려요. 돌이 기울면 반대쪽 ←→로 3초 버텨요. 작은 돌부터 셋.";
+        public override string Hint => "Space(또는 ↑) 연타로 힘 막대를 채워 돌을 들고, 발밑 저울 눈금이 빨간 끝에 닿지 않게 ←→로 3초 버텨요. 돌 셋.";
         protected override string Greeter => "농가 일꾼";
-        protected override string KeyHint => "Space · ← →";
+        protected override string KeyHint => "Space 들기 · ←→ 균형";
         protected override string Greeting => "그레티르는 장정 넷도 못 드는 돌을 들었대요.\n우리 마당 들돌도 들어 볼래요? 작은 것부터요.";
         protected override Sprite BgSprite(string bg) => Resources.Load<Sprite>("North/Pastimes/" + bg);
 
@@ -56,7 +56,7 @@ namespace PocketCaravan
             {
                 case Phase.Lift:
                     {
-                        bool press = autoForTest ? Time.unscaledTime >= autoNext : InputReader.InteractPressed();
+                        bool press = autoForTest ? Time.unscaledTime >= autoNext : InputReader.InteractPressed() || InputReader.MovePressed().y > 0;   // ↑로 들어도 된다
                         if (autoForTest && press) autoNext = Time.unscaledTime + UnityEngine.Random.Range(.07f, .11f);
                         if (press) { lift += Gain[stone]; strain = 1f; if (UnityEngine.Random.value < .3f) Sfx.Play("step", .2f); }
                         lift = Mathf.Max(0f, lift - Slip[stone] * dt * (lift > 0f ? 1f : 0f));
@@ -151,7 +151,40 @@ namespace PocketCaravan
                 var p = Vector2.Lerp(from, to, k); p.y -= Mathf.Sin(k * Mathf.PI) * 20f;
                 G.Put(A("stone_" + stone), p.x, p.y, Mathf.Lerp(StoneScale, 1f, k), false);
             }
+            Meters();
             Overlay();
+        }
+
+        /// <summary>12/06 점검: 얼마나 들었는지, 얼마나 기울었는지, 몇 초 버텼는지가 그림으로 안 보여서 막대로 보여 준다</summary>
+        void Meters()
+        {
+            if (stone >= 3 || finished) return;
+            var frame = new Color32(92, 70, 58, 255); var bg = new Color32(236, 230, 220, 255);
+            if (ph == Phase.Lift)
+            {   // 힘 막대 (내 오른쪽, 아래에서 위로 찬다)
+                float bx = MeX + 26f, top = Feet - 44f, hgt = 40f;
+                G.F(bx - 1f, top - 1f, 8f, hgt + 2f, frame); G.F(bx, top, 6f, hgt, bg);
+                float f = Mathf.Clamp01(lift) * hgt;
+                G.F(bx, top + hgt - f, 6f, f, new Color32(246, 176, 72, 255));
+                G.F(bx - 3f, top - 1f, 12f, 2f, frame);   // 꼭대기 = 다 들었다
+            }
+            else if (ph == Phase.Hold)
+            {   // 발밑 저울: 가운데 초록, 양 끝 빨강. 눈금이 빨간 끝에 닿으면 놓친다
+                float cx = MeX, y = Feet + 4f, half = 34f;
+                G.F(cx - half - 1f, y - 1f, half * 2f + 2f, 7f, frame);
+                G.F(cx - half, y, half * 2f, 5f, new Color32(150, 200, 130, 255));
+                G.F(cx - half, y, 9f, 5f, new Color32(214, 84, 72, 255)); G.F(cx + half - 9f, y, 9f, 5f, new Color32(214, 84, 72, 255));
+                float mx = cx + Mathf.Clamp(tilt, -1f, 1f) * (half - 2f);
+                G.F(mx - 1f, y - 3f, 3f, 11f, G.Ink);
+                // 버틴 시간: 세 칸이 차례로 찬다
+                for (int i = 0; i < 3; i++)
+                {
+                    float px = cx - 13f + i * 10f, py = Feet - 58f;
+                    float k = Mathf.Clamp01(holdT / HoldTime * 3f - i);
+                    G.F(px - 1f, py - 1f, 8f, 8f, frame); G.F(px, py, 6f, 6f, bg);
+                    if (k > 0f) G.F(px, py + 6f - 6f * k, 6f, 6f * k, new Color32(246, 196, 72, 255));
+                }
+            }
         }
 
         // ---------------- 자리 ----------------
