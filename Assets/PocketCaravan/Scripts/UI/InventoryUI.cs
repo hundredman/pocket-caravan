@@ -109,7 +109,9 @@ namespace PocketCaravan
             CuteUI.Bar(new Rect(lx, ty - 4, 110, 8), p.TotalWeight / Mathf.Max(0.01f, p.Capacity), over ? CuteUI.Alert : CuteUI.Load, over ? CuteUI.AlertSoft : CuteUI.LoadHi);
             float vx = CuteUI.Label(lx + 116, ty, $"{p.TotalWeight:0.#} / {p.Capacity:0.#}", over ? CuteUI.Down : CuteUI.Text, true, true);
             if (over) CuteUI.Label(vx + 5, ty, "넘침", CuteUI.Down, true, true);
-            if (over) CuteUI.Label(tx + 13, ty + 13, "짐이 넘쳤어요 · 장터에서 더 살 수 없고 걸음이 느려요", CuteUI.Down, true, true);
+            var garage = VehicleStow.Garage(gm);
+            if (garage.Count > 1) DrawVehicles(gm, p, garage, tx + 13, ty + 14, r.xMax - 18);   // 12/06 Sam: 산 운반 수단을 여기서 골라 탄다 (V 키 대신)
+            else if (over) CuteUI.Label(tx + 13, ty + 13, "짐이 넘쳤어요 · 장터에서 더 살 수 없고 걸음이 느려요", CuteUI.Down, true, true);
             else CuteUI.Label(tx + 13, ty + 13, $"{(p.vehicle != null ? p.vehicle.displayName : "등짐")} · 무게 {p.Capacity:0.#}까지 실어요", CuteUI.Sub, true);
             string money = p.money.ToString("N0") + "냥";
             CuteUI.LabelRight(r.xMax - 18, ty, money, CuteUI.Text, false, true);
@@ -197,8 +199,43 @@ namespace PocketCaravan
 
             // ---- 아래: 조작 한 줄 · 보관소 안내 (따로) ----
             float by = r.yMax - 17;
-            CuteUI.Label(r.x + 18, by, "방향키 선택 · I / Esc 닫기", CuteUI.Sub, true);
+            if (vehicleMsg != null && Time.unscaledTime - vehicleMsgAt < 3.5f) CuteUI.Label(r.x + 18, by, vehicleMsg, vehicleMsgBad ? CuteUI.Down : CuteUI.Text, true, true);   // 12/06 수단을 바꾼 결과 (창이 열려 있으면 알림이 멈춰 여기에)
+            else CuteUI.Label(r.x + 18, by, "방향키 선택 · I / Esc 닫기", CuteUI.Sub, true);
             CuteUI.LabelRight(r.xMax - 18, by, "창고에 둔 물건은 보관소에서 봐요", CuteUI.Sub, true);
+        }
+
+        string vehicleMsg; float vehicleMsgAt; bool vehicleMsgBad;
+
+        /// <summary>12/06 Sam "산 탈것을 원하는 대로 골라 쓰게, 짐이 없으면 자유롭게": 적재량 아래 한 줄에 등짐 · 가진 수단 칸.
+        /// 지금 타는 것은 청록, 지금 짐이 다 안 실리는 것은 흐리게 (눌러도 이유만 알려 준다). 누르면 바로 바꿔 타고 적재량 막대가 따라 바뀐다</summary>
+        void DrawVehicles(GameManager gm, PlayerState p, List<VehicleData> garage, float x, float cy, float xMax)
+        {
+            x = CuteUI.Label(x, cy, "운반 수단", CuteUI.Sub, true) + 6;
+            bool numbers = true;
+            float total = 0;
+            foreach (var v in garage) total += CuteUI.Width(ChipText(p, v, true), true, true) + 12 + 3;
+            if (x + total > xMax) numbers = false;   // 수단이 아주 많으면 짐 한도 숫자는 빼고 이름만
+            foreach (var v in garage)
+            {
+                string t = ChipText(p, v, numbers);
+                var chip = new Rect(x, cy - 6.5f, Mathf.Round(CuteUI.Width(t, true, true) + 12), 13);
+                bool now = p.vehicle == v || (VehicleStow.IsWalk(v) && VehicleStow.IsWalk(p.vehicle));
+                bool fits = p.TotalWeight <= p.CapacityOf(v) + 0.001f;
+                if (now) CuteUI.Box(chip, 6, CuteUI.Interact, CuteUI.Ink, 1);
+                else CuteUI.Box(chip, 6, fits ? CuteUI.Paper2 : CuteUI.ZeroSoft, CuteUI.Line, 1);
+                CuteUI.LabelCenter(chip.center.x, cy, t, now ? CuteUI.OnInteract : fits ? CuteUI.Text : CuteUI.Zero, true, true);
+                if (!now && CuteUI.Hit(chip, GUIContent.none, GUIStyle.none))
+                {
+                    vehicleMsg = VehicleStow.Ride(gm, v); vehicleMsgAt = Time.unscaledTime; vehicleMsgBad = !fits;
+                }
+                x = chip.xMax + 3;
+            }
+        }
+
+        static string ChipText(PlayerState p, VehicleData v, bool numbers)
+        {
+            string name = VehicleStow.IsWalk(v) ? "걷기" : v.displayName;
+            return numbers ? $"{name} {p.CapacityOf(v):0}" : name;
         }
 
         void DrawDetail(GameManager gm, PlayerState p, Rect d)
