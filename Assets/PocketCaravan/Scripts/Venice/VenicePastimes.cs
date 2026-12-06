@@ -7,13 +7,14 @@ using G = PocketCaravan.GoryeoPastimes;
 namespace PocketCaravan
 {
     /// <summary>
-    /// 베네치아 전통 놀이 2개 (2026-12-06, 은샘: 문명별 놀이 수를 맞춘다. 베네치아가 3개로 가장 적었다).
+    /// 베네치아 전통 놀이 3개 (2026-12-06, 은샘: 문명별 놀이 수를 맞춘다. 베네치아가 3개로 가장 적었다).
     /// 무대(배경·내 캐릭터·가루·준비·별)는 고려 놀이 무대(GoryeoPastimes.Stage)를 같이 쓰고, 그림만 Resources/Venice/Pastimes에서 읽는다
     /// (만드는 도구 Tools/ArtGen/venice_pastimes_art.py). 참가비 없음 · Esc는 손해 없이 닫힘 · 보상은 하루 한 번 소액 · 최고 기록은 남는다.
     /// 1) 다리 위 밀어내기 (리알토): 옛 베네치아 두 편(카스텔라니·니콜로티)의 다리 싸움을 주먹 없이 밀어내기로.
     ///    ←→를 번갈아 눌러 밀고, 상대가 몸을 낮추면 손을 멈춘다(그때 밀면 상대가 비켜서 내가 휘청). 셋을 운하에 빠뜨린다.
     /// 2) 과녁 석궁 (산 에라스모): 1299년 리도에 생긴 과녁터처럼 둑의 과녁에 다섯 발. 깃발로 바람을 읽고 ←→로 겨눠 Space.
     ///    겨눈 곳만 보이고, 바람에 밀려 맞을 자리는 보이지 않는다.
+    /// 3) 마리아 축제 배 꾸미기 (부라노): 앞 배 장식을 보고 내 배에 같은 차례로 건다(기억). 맞히면 장식이 하나씩 는다.
     /// 시작: 다리 위 조선공, 과녁터 경비에게 말을 걸면 시작한다. 저장: 공용 메모 "venice:pastime:이름:day" · ":best".
     /// 근거·출처: 놀이 후보 문서(https://claude.ai/artifact/8dWgAWedwx8ohEkxgW5nT3).
     /// </summary>
@@ -311,6 +312,191 @@ namespace PocketCaravan
             }
         }
 
+        // ---------------- 3) 마리아 축제 배 꾸미기 ----------------
+
+        /// <summary>
+        /// 마리아 축제(940년대~1379): 신부 열둘을 태운 행렬 배가 운하를 지났다. 앞 배가 장식을 보여 주고 지나가면
+        /// 내 배 기둥에 같은 차례로 장식을 건다(기억 놀이). 앞 배가 지나간 뒤에는 답이 화면에 없다. 맞히면 장식이 하나씩 늘어난다.
+        /// </summary>
+        public class Marie : Stage
+        {
+            public override string Id => "marie";
+            public override string DisplayName => "축제 배 꾸미는 아가씨";
+            public override string ActionVerb => "말 걸기";
+            public override string Title => "마리아 축제 배 꾸미기";
+            public override string Where => "부라노 운하 · 마리아 축제";
+            public override string Hint => "앞 배의 장식을 잘 봐 두었다가, 내 배 기둥에 같은 차례로 걸어요. ←→로 고르고 Space로 걸어요.";
+            public override string MapPerson => "People/lady_d0";
+            protected override string Greeter => "축제 배 꾸미는 아가씨";
+            protected override string KeyHint => "←→ 고르기 · Space";
+            protected override string Greeting => "마리아 축제 행렬이 곧 지나가요.\n앞 배 장식을 잘 보고 우리 배도 똑같이 꾸며 줄래요? 차례가 맞아야 해요.";
+
+            const float Length = 50f, BargeW = 208f;
+            enum Phase { ShowIn, Show, ShowOut, MineIn, Hang, Judge, MineOut }
+            Phase ph; float phT, judgeShow; int len, cursor, correct, mistakes; bool lastOk;
+            readonly List<int> want = new List<int>(), got = new List<int>();
+#pragma warning disable 0649
+            bool autoForTest;
+#pragma warning restore 0649
+            float autoNext;
+            protected override string Status => $"남은 {Mathf.Max(0f, Length - Mathf.Max(0f, t - Ready)):0}초 · 똑같이 꾸민 배 {correct} · 최고 {Best(Id)}";
+            protected override void Begin() { Fresh(); len = 3; correct = mistakes = 0; cursor = 0; NewRound(); }
+            void NewRound()
+            {
+                want.Clear(); got.Clear();
+                for (int i = 0; i < len; i++)
+                {
+                    int k; do k = UnityEngine.Random.Range(0, 4); while (i >= 2 && want[i - 1] == k && want[i - 2] == k);
+                    want.Add(k);
+                }
+                Go(Phase.ShowIn);
+            }
+            void Go(Phase p) { ph = p; phT = 0f; }
+            float ShowTime => 1.4f + len * .5f;
+            protected override void Tick(float dt)
+            {
+                judgeShow = Mathf.Max(0f, judgeShow - dt);
+                if (!Playing) return;
+                phT += dt;
+                bool timeUp = t - Ready >= Length;
+                switch (ph)
+                {
+                    case Phase.ShowIn: if (phT >= .9f) Go(Phase.Show); break;
+                    case Phase.Show: if (phT >= ShowTime) Go(Phase.ShowOut); break;
+                    case Phase.ShowOut: if (phT >= .9f) { if (timeUp) End(); else Go(Phase.MineIn); } break;
+                    case Phase.MineIn: if (phT >= .8f) Go(Phase.Hang); break;
+                    case Phase.Hang:
+                        if (timeUp) { End(); return; }
+                        int mv; bool hang;
+                        if (autoForTest)
+                        {
+                            mv = 0; hang = false;
+                            if (Time.unscaledTime >= autoNext)
+                            {
+                                int goal = want[got.Count];
+                                if (cursor != goal) { mv = ((goal - cursor + 4) % 4) <= 2 ? 1 : -1; autoNext = Time.unscaledTime + .16f; }
+                                else { hang = true; autoNext = Time.unscaledTime + .3f; if (UnityEngine.Random.value < .06f) cursor = (cursor + 1) % 4; }
+                            }
+                        }
+                        else { mv = InputReader.MovePressed().x; hang = InputReader.InteractPressed(); }
+                        if (mv != 0) { cursor = (cursor + mv + 4) % 4; Sfx.Play("step", .2f); }
+                        if (hang)
+                        {
+                            got.Add(cursor); Sfx.Play("open", .35f);
+                            var at = PostTop(W / 2f, got.Count - 1);
+                            Burst(at.x, at.y + 10f, 4, Gold, 30f, 30f);
+                            if (got.Count >= len) Judge();
+                        }
+                        break;
+                    case Phase.Judge: if (phT >= 1.6f) Go(Phase.MineOut); break;
+                    case Phase.MineOut: if (phT >= .9f) { if (timeUp) End(); else NewRound(); } break;
+                }
+            }
+            void Judge()
+            {
+                lastOk = true;
+                for (int i = 0; i < len; i++) if (got[i] != want[i]) lastOk = false;
+                Go(Phase.Judge); judgeShow = 1.6f;
+                if (lastOk)
+                {
+                    correct++; Cheer(1.2f); Confetti(W / 2f, H - 60f); Sfx.Play("success", .55f);
+                    Pop(Cheers[UnityEngine.Random.Range(0, Cheers.Length)], new Vector2(W / 2f, 30), CuteUI.Up);
+                    len = Mathf.Min(7, len + 1);
+                }
+                else { mistakes++; Shake(.4f); Sfx.Play("bump", .45f); Pop("차례가 달라요…", new Vector2(W / 2f, 30), CuteUI.Down); }
+            }
+            void End()
+            {
+                Go(Phase.MineOut);
+                bool rec = SetBest(Id, correct); grade = correct >= 5 ? 3 : correct >= 3 ? 2 : correct >= 1 ? 1 : 0;
+                Finale(W / 2f, 40f);
+                int coins = correct >= 2 ? Mathf.Min(25, correct * 5) : 0;
+                if (coins > 0 && !DoneToday(Id)) { GameManager.I.Player.money += coins; MarkToday(Id); result = $"배 {correct}척을 똑같이 꾸몄다! 축제 사람들이 {coins}냥을 모아 줬다."; Sfx.Play("levelup", .6f); }
+                else if (coins > 0) result = $"배 {correct}척을 똑같이 꾸몄다! (오늘 몫은 이미 받았다)";
+                else result = correct == 1 ? "배 한 척을 똑같이 꾸몄다. 다음엔 더!" : "앞 배 장식을 차례대로 기억해 보자.";
+                if (rec) result += " 최고 기록!";
+            }
+
+            // 배 그림: barge.png 104x20을 2배. 기둥 i(0~6)는 왼쪽에서 (14+12i)*2, 꼭대기는 위에서 2*2
+            float BargeBottom => H - 4f;
+            int First => (7 - len) / 2;
+            Vector2 PostTop(float cx, int k) => new Vector2(cx - BargeW / 2f + (14 + 12 * (First + k)) * 2f + 1f, BargeBottom - 40f + 4f);
+            float Ease(float k) => k * k * (3f - 2f * k);
+            float ModelX
+            {
+                get
+                {
+                    float off = BargeW / 2f + 20f;
+                    if (ph == Phase.ShowIn) return Mathf.Lerp(-off, W / 2f, Ease(Mathf.Clamp01(phT / .9f)));
+                    if (ph == Phase.Show) return W / 2f;
+                    if (ph == Phase.ShowOut) return Mathf.Lerp(W / 2f, W + off, Ease(Mathf.Clamp01(phT / .9f)));
+                    return -1000f;
+                }
+            }
+            float MineX
+            {
+                get
+                {
+                    float off = BargeW / 2f + 20f;
+                    if (ph == Phase.MineIn) return Mathf.Lerp(-off, W / 2f, Ease(Mathf.Clamp01(phT / .8f)));
+                    if (ph == Phase.Hang || ph == Phase.Judge) return W / 2f;
+                    if (ph == Phase.MineOut) return Mathf.Lerp(W / 2f, W + off, Ease(Mathf.Clamp01(phT / .9f)));
+                    return -1000f;
+                }
+            }
+            static readonly string[] Quay = { "People/merchant_d0", "People/child_d0", "People/noble_d0", "People/musician_d0" };
+            protected override void Draw(Rect r)
+            {
+                Backdrop(r, "bg_marie");
+                // 둑 위 구경꾼과 아가씨 (둑길 = 배경 38줄 × 2)
+                float quay = 77f;
+                for (int i = 0; i < Quay.Length; i++)
+                {
+                    float hop = Cheering && G.Blink(i) ? 4f : 0f;
+                    Pic(Quay[i], 26f + i * 30f + (i >= 2 ? 200f : 0f), quay - hop);
+                }
+                Pic("People/lady_d" + (Cheering && G.Blink(5) ? 1 : 0), W / 2f + 110f, quay);
+                float bob = Mathf.Round(Mathf.Sin(Time.unscaledTime * 2f) * 1f);
+                // 앞 배 (본보기)
+                float mx = ModelX;
+                if (mx > -500f) DrawBarge(mx, bob, want, want.Count, -1);
+                // 내 배
+                float my = MineX;
+                if (my > -500f) DrawBarge(my, bob, got, len, ph == Phase.Hang ? got.Count : -1);
+                // 판정: 틀린 기둥에 붉은 표시 (판정 뒤에만)
+                if (ph == Phase.Judge && !lastOk)
+                    for (int i = 0; i < len; i++)
+                        if (got[i] != want[i]) { var pt = PostTop(my, i); G.F(pt.x - 7f, pt.y - 10f, 14f, 3f, Red); }
+                // 고르는 판 (걸 때만)
+                if (ph == Phase.Hang || ph == Phase.MineIn)
+                {
+                    float px = W / 2f - 58f, py = 22f;
+                    G.F(px - 4f, py - 4f, 124f, 36f, new Color32(255, 250, 236, 235));
+                    G.F(px - 4f, py - 4f, 124f, 2f, Ink); G.F(px - 4f, py + 30f, 124f, 2f, Ink);
+                    G.F(px - 4f, py - 4f, 2f, 36f, Ink); G.F(px + 118f, py - 4f, 2f, 36f, Ink);
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float cx = px + 14f + k * 30f;
+                        if (k == cursor) { G.F(cx - 13f, py - 2f, 26f, 32f, Gold); G.F(cx - 11f, py, 22f, 28f, new Color32(255, 250, 236, 255)); }
+                        Pic("orn_" + k, cx, py + 27f);
+                    }
+                }
+                Overlay();
+            }
+            void DrawBarge(float cx, float bob, List<int> orn, int posts, int next)
+            {
+                // 고물의 사공
+                Pic("People/gondolier_r" + (G.Blink(2) ? 1 : 0), cx - BargeW / 2f + 14f, BargeBottom - 26f + bob);
+                Pic("barge", cx, BargeBottom + bob);
+                for (int i = 0; i < posts; i++)
+                {
+                    var pt = PostTop(cx, i); pt.y += bob;
+                    if (i < orn.Count) Pic("orn_" + orn[i], pt.x, pt.y + 22f);
+                    else if (i == next && G.Blink(0)) G.F(pt.x - 2f, pt.y - 4f, 4f, 3f, Gold);   // 다음에 걸 기둥
+                }
+            }
+        }
+
         // ---------------- 자리 ----------------
 
         struct Place { public string map; public Type game; public Vector2Int at; }
@@ -319,6 +505,7 @@ namespace PocketCaravan
         {
             new Place { map = "venice_rialto", game = typeof(BridgePush), at = new Vector2Int(42, 35) },
             new Place { map = "venice_santerasmo", game = typeof(Crossbow), at = new Vector2Int(33, 27) },
+            new Place { map = "venice_burano", game = typeof(Marie), at = new Vector2Int(30, 30) },   // 자리는 화면 보고 다시 고름
         };
         static bool Free(MapRoot mr, Vector3Int c) => mr.IsWalkable(c) && Interactable.At(c) == null;
         static Vector3? Near(MapRoot mr, Vector3Int want)
@@ -368,6 +555,7 @@ namespace PocketCaravan
         {
             ActivityHints.Rules[typeof(BridgePush)] = _ => ("다리 위 밀어내기", DoneToday("bridge"));
             ActivityHints.Rules[typeof(Crossbow)] = _ => ("과녁 석궁", DoneToday("crossbow"));
+            ActivityHints.Rules[typeof(Marie)] = _ => ("마리아 축제 배 꾸미기", DoneToday("marie"));
             if (UnityEngine.Object.FindFirstObjectByType<Runner>() != null) return;
             var go = new GameObject("VenicePastimes");
             UnityEngine.Object.DontDestroyOnLoad(go);
