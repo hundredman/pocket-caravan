@@ -616,14 +616,15 @@ namespace PocketCaravan
                 var v = list[i];
                 float y = i * rowH - vehicleListScroll;
                 if (y + rowH < 0 || y > area.height) continue;
-                bool owned = player.vehicle == v || player.stowedVehicle == v;   // 11/17 넣어 둔 수단도 가진 것
+                bool owned = player.Owns(v);   // 12/06 산 수단은 모두 가진 것 (넣어 둔 것 포함)
                 bool can = !owned && player.money >= v.price && player.TotalWeight <= player.CapacityOf(v);
                 CuteUI.Box(new Rect(0, y, area.width - 6, rowH - 4), 8, i % 2 == 0 ? CuteUI.Paper2 : CuteUI.Paper, CuteUI.Line);
                 CuteUI.Label(10, y + 12, v.displayName, CuteUI.Text, false, true);
                 CuteUI.Icon(CuteUI.Pic.Sack, 10, y + 21);
                 CuteUI.Label(22, y + 25, $"짐 {player.CapacityOf(v):0}", CuteUI.Sub, true);
                 var b = new Rect(area.width - 98, y + 7, 86, 22);
-                if (owned) { CuteUI.Box(b, 8, CuteUI.ZeroSoft, CuteUI.Line); CuteUI.LabelCenter(b.center.x, b.center.y, player.stowedVehicle == v ? "넣어 둠 · V" : "쓰는 중", CuteUI.Zero, false, true); }
+                if (owned && player.vehicle == v) { CuteUI.Box(b, 8, CuteUI.ZeroSoft, CuteUI.Line); CuteUI.LabelCenter(b.center.x, b.center.y, "타는 중", CuteUI.Zero, false, true); }
+                else if (owned) { if (CuteUI.Button(b, "가짐 · 타기")) message = VehicleStow.Ride(GameManager.I, v); }   // 12/06 가진 수단은 여기서도 바로 바꿔 탄다
                 else if (can) { if (CuteUI.Button(b, $"{v.price}냥")) BuyVehicle(v); }
                 else { CuteUI.Box(b, 8, CuteUI.ZeroSoft, CuteUI.Line); CuteUI.LabelCenter(b.center.x, b.center.y, $"{v.price}냥", CuteUI.Zero, false, true); }
             }
@@ -758,7 +759,6 @@ namespace PocketCaravan
         // ---------------- 11/19 외상 (신용 4단계, Loan) · 좌판 열기 (신용 5단계, PlayerStall) ----------------
 
         bool stallConfirm;
-        VehicleData vehicleConfirm;   // 11/25 수단 바꾸기 확인 중인 것
         int payAmount = Loan.PayStep;   // 11/19 [n냥 갚기]에서 고른 냥 (50냥 단위)
         int loanNoticeSeen;
 
@@ -966,24 +966,17 @@ namespace PocketCaravan
             var p = GameManager.I.Player;
             if(v==null || !ForSale(town).Contains(v) || v.minTownLevel>Market.Level) { message="이 장터에서 구입할 수 없는 수단입니다.";return; }
             if (p.vehicle == v) { message = "이미 사용 중인 이동 수단입니다."; return; }
-            if (p.stowedVehicle == v) { message = "넣어 둔 수단입니다. V를 누르면 꺼냅니다."; return; }
+            if (p.Owns(v)) { message = VehicleStow.Ride(GameManager.I, v); return; }   // 12/06 이미 산 수단은 다시 사지 않고 바꿔 탄다
             if (p.money < v.price) { message = "돈이 모자랍니다."; Sfx.Play("deny", .55f); return; }
             if (p.TotalWeight > p.CapacityOf(v)) { message = "지금 짐이 너무 많습니다."; Sfx.Play("deny", .55f); return; }
-            // 11/25 지금 수단(넣어 둔 것 포함)을 바꾸면 그 수단은 없어진다: 한 번 더 누르게 한다 (마차를 가진 채 손수레를 눌러 그대로 바뀌던 것)
-            var gone = p.vehicle != null ? p.vehicle : p.stowedVehicle;
-            if (gone != null && vehicleConfirm != v)
-            {
-                vehicleConfirm = v;
-                string old = p.vehicle != null && p.stowedVehicle != null ? $"{gone.displayName}·넣어 둔 {Josa.Eun(p.stowedVehicle.displayName)}" : Josa.Eun(gone.displayName);
-                message = $"{Josa.Ro(v.displayName)} 바꾸면 지금 {old} 없어져요. 한 번 더 누르면 바꿔요.";
-                Sfx.Play("open", .3f);
-                return;
-            }
-            vehicleConfirm = null;
+            // 12/06 Sam: 새로 사도 예전 수단은 없어지지 않는다 (예전 11/25 "바꾸면 없어져요" 확인은 뺐다). 지금 타던 것은 내려서 V로 다시 고른다
             p.money -= v.price;
+            if (!VehicleStow.IsWalk(p.vehicle)) p.stowedVehicle = p.vehicle;
+            p.Own(p.vehicle);
+            p.Own(v);
             p.vehicle = v;
-            p.stowedVehicle = null;   // 11/17 새 수단으로 바꾸면 넣어 둔 것은 없앤다 (하나만 가진다)
-            message = $"{v.displayName} 구입 · 남은 돈 {p.money}냥." + (p.money==0?" 일반 배달로 매입 자금을 마련할 수 있습니다.":" 상품 매입비를 남겨 두세요.");
+            if (p.stowedVehicle == v) p.stowedVehicle = null;
+            message = $"{v.displayName} 구입 · 남은 돈 {p.money}냥 · 가진 수단은 V로 골라 타요." + (p.money==0?" 일반 배달로 매입 자금을 마련할 수 있습니다.":"");
             Sfx.Play("levelup");
             GameEvents.RaiseVehicleBought(v);
         }

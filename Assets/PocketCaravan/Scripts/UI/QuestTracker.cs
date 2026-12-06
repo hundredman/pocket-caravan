@@ -389,7 +389,7 @@ namespace PocketCaravan
             var p = gm.Player;
             var ladder = VehicleGoal.Ladder(p, gm.Db);
             var next = VehicleGoal.Next(p, gm.Db);
-            float have = Mathf.Max(p.vehicle != null ? p.vehicle.capacity : 0f, p.stowedVehicle != null ? p.stowedVehicle.capacity : 0f);
+            float have = p.BestOwnedCapacity();
             float ch = 64;
             var card = new Rect(0, y, w, ch);
             ScreenZones.MarkSpot("journal.vehicle", new Rect(logOrigin.x + card.x, logOrigin.y + card.y, card.width, card.height));   // 11/19 처음 보면 설명 (TutorialSpot)

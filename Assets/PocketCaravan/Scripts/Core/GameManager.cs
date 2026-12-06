@@ -440,7 +440,7 @@ namespace PocketCaravan
             autosave = true;
             Player.money = session.startMoney;
             if (session.startOrigin != null) { Player.origin = session.startOrigin; Player.credit = session.startOrigin.startingCredit; Player.creditFloor = 0; Player.ResetLoanAndStall(); }
-            if (session.startVehicle != null) { Player.vehicle = session.startVehicle; Player.stowedVehicle = null; }
+            if (session.startVehicle != null) { Player.vehicle = session.startVehicle; Player.stowedVehicle = null; Player.ownedVehicles.Clear(); Player.Own(session.startVehicle); }
             saveToLoad = SaveSystem.Read();
             Debug.Log($"[저장] {session.regionId} 시험 세션: 본편 저장 대신 전용 파일 {SaveSystem.FileName} 사용"
                 + (saveToLoad != null ? " (이어서 하기)" : " (새로 시작)"));
@@ -587,6 +587,7 @@ namespace PocketCaravan
                 origin = Player.origin != null ? Player.origin.id : null,
                 vehicle = Player.vehicle != null ? Player.vehicle.id : null,
                 stowedVehicle = Player.stowedVehicle != null ? Player.stowedVehicle.id : null,
+                ownedVehicles = Player.ownedVehicles.FindAll(v => v != null).ConvertAll(v => v.id),
                 stamina = Player.stamina, shake = Player.shake,
                 day = Clock.day, minute = Clock.minuteOfDay, playHours = Clock.playHours,
                 nextContractId = Contracts.nextId,
@@ -640,6 +641,11 @@ namespace PocketCaravan
             if (savedOrigin != null) Player.origin = savedOrigin;
             Player.vehicle = Db.vehicles.Find(v => v != null && v.id == d.vehicle) ?? Db.startVehicle;
             Player.stowedVehicle = string.IsNullOrEmpty(d.stowedVehicle) ? null : Db.vehicles.Find(v => v != null && v.id == d.stowedVehicle);
+            // 12/06 산 수단 목록. 옛 저장(목록 없음)은 타던 것·넣어 둔 것으로 채운다 (예전에 바꿔서 없어진 수단은 되살리지 않는다)
+            Player.ownedVehicles.Clear();
+            if (d.ownedVehicles != null)
+                foreach (var id in d.ownedVehicles) Player.Own(Db.vehicles.Find(v => v != null && v.id == id));
+            Player.Own(Player.vehicle); Player.Own(Player.stowedVehicle);
             Player.stamina = d.stamina;
             Player.shake = 0f;
             Player.cargo.Clear();
