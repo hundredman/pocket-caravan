@@ -586,7 +586,10 @@ void DrawGame()
             if (CuteUI.Button(new Rect(x + hw + 8, y, hw, 20), "채팅하기", CuteUI.Pic.People)) { CloseGame(); NetChat.OpenInput(); }   // 11/08 Enter 말고 마우스로도
             y += 28;
             // 11/18 희귀품 · 칭호 (미니게임 보상)
-            if (CuteUI.Button(new Rect(x, y, fw, 20), "수집 · 칭호 (희귀품 · 보물 소문)", CuteUI.Pic.Star5)) { CloseGame(); NetCollection.Open(); }
+            // 12/06 희귀품은 소지품(I) 희귀품 탭, 칭호는 칭호 고르기 창 (Tab 상태 칸의 "칭호" 단추와 같은 창)
+            float hw2 = (fw - 8) / 2;
+            if (CuteUI.Button(new Rect(x, y, hw2, 20), "희귀품 · 보물 소문", CuteUI.Pic.Star5)) { CloseGame(); InventoryUI.OpenRares(); }
+            if (CuteUI.Button(new Rect(x + hw2 + 8, y, hw2, 20), "칭호 고르기", CuteUI.Pic.Star4)) { CloseGame(); NetCollection.Open(); }
             y += 28;
             float bw = (fw - 16) / 3;
             if (CuteUI.SoftButton(new Rect(x, y, bw, 22), "끊기")) { net.Disconnect(); Say("접속을 끊었어요", false); }
