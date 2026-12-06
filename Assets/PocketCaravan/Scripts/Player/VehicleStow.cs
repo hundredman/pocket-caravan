@@ -76,6 +76,8 @@ namespace PocketCaravan
                 opts.Add(new ChoiceMenu.Option($"{name} · 짐 {cap:0}{tail}", () => Notify.Show(Ride(gm, pick))));
             }
             ChoiceMenu.Show("운반 수단", $"지금 짐 {p.TotalWeight:0.#} · 짐이 한도 안이면 언제든 바꿔 탈 수 있어요.", opts.ToArray());
+            int now = IsWalk(p.vehicle) ? 0 : garage.IndexOf(p.vehicle);
+            ChoiceMenu.Select(Mathf.Max(0, now));   // 지금 타는 줄에서 시작
         }
 
         /// <summary>가진 수단 v로 바꿔 탄다. 결과 문장을 돌려준다 (장터는 자기 칸에, 밖에서는 알림으로)</summary>
