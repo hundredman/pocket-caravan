@@ -12,6 +12,11 @@
           "title": "Wikipedia · Republic of Venice",
           "url": "https://en.wikipedia.org/wiki/Republic_of_Venice"
         }
+      ],
+      "items": [
+        "venice_glass",
+        "venice_lace",
+        "venice_salt"
       ]
     },
     {
@@ -25,6 +30,11 @@
           "title": "Wikipedia · Rialto",
           "url": "https://en.wikipedia.org/wiki/Rialto"
         }
+      ],
+      "items": [
+        "venice_fruit",
+        "venice_fish",
+        "venice_wine"
       ]
     },
     {
@@ -38,6 +48,10 @@
           "title": "Wikipedia · Murano",
           "url": "https://en.wikipedia.org/wiki/Murano"
         }
+      ],
+      "items": [
+        "venice_glass",
+        "venice_glass_art"
       ]
     },
     {
@@ -51,6 +65,10 @@
           "title": "Wikipedia · Burano",
           "url": "https://en.wikipedia.org/wiki/Burano"
         }
+      ],
+      "items": [
+        "venice_lace",
+        "venice_fish"
       ]
     },
     {
@@ -64,6 +82,10 @@
           "title": "Wikipedia · Chioggia",
           "url": "https://en.wikipedia.org/wiki/Chioggia"
         }
+      ],
+      "items": [
+        "venice_salt",
+        "venice_salt_cargo"
       ]
     },
     {
@@ -77,6 +99,9 @@
           "title": "Wikipedia · Sant'Erasmo",
           "url": "https://en.wikipedia.org/wiki/Sant%27Erasmo"
         }
+      ],
+      "items": [
+        "venice_fruit"
       ]
     },
     {
@@ -94,7 +119,8 @@
           "title": "Wikipedia · Carnival of Venice",
           "url": "https://en.wikipedia.org/wiki/Carnival_of_Venice"
         }
-      ]
+      ],
+      "pic": "Star5"
     },
     {
       "id": "venice_mainland",
@@ -107,6 +133,9 @@
           "title": "Wikipedia · Caravanserai",
           "url": "https://en.wikipedia.org/wiki/Caravanserai"
         }
+      ],
+      "items": [
+        "venice_wine"
       ]
     },
     {
@@ -124,6 +153,9 @@
           "title": "Wikipedia · Gondola",
           "url": "https://en.wikipedia.org/wiki/Gondola"
         }
+      ],
+      "items": [
+        "venice_fish"
       ]
     }
   ]

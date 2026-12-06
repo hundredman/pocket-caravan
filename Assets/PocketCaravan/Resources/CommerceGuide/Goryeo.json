@@ -12,6 +12,12 @@
           "title": "위키백과 · 벽란도",
           "url": "https://ko.wikipedia.org/wiki/벽란도"
         }
+      ],
+      "items": [
+        "grain",
+        "paper",
+        "ginseng",
+        "najeon"
       ]
     },
     {
@@ -25,6 +31,10 @@
           "title": "국사편찬위원회 · 고려와 대식국의 교류",
           "url": "https://contents.history.go.kr/front/hm/view.do?levelId=hm_048_0120"
         }
+      ],
+      "items": [
+        "goryeo_croaker",
+        "salt"
       ]
     },
     {
@@ -38,6 +48,11 @@
           "title": "국사편찬위원회 · 경시서와 시전",
           "url": "https://contents.history.go.kr/front/hm/view.do?levelId=hm_058_0070"
         }
+      ],
+      "items": [
+        "najeon",
+        "paper",
+        "grain"
       ]
     },
     {
@@ -51,6 +66,10 @@
           "title": "한국학중앙연구원 · 종이",
           "url": "https://encykorea.aks.ac.kr/Article/E0052996"
         }
+      ],
+      "items": [
+        "paper",
+        "hanji_parcel"
       ]
     },
     {
@@ -59,7 +78,11 @@
       "history": "인삼은 고려의 이름난 특산물로, 송나라와 주고받는 물건 목록에 자주 올랐습니다. 산에서 캐는 약재도 귀한 교역품이었습니다.",
       "adaptation": "송악 산록 마을은 산자락의 약재 마을로 만든 곳입니다. 인삼의 실제 산지와 재배 방식을 재현하지는 않았습니다.",
       "travel": "인삼은 가볍고 비싸서 무게당 이익이 큽니다. 대신 사는 데 돈이 많이 드니 장부에서 팔 곳을 먼저 확인하세요.",
-      "sources": []
+      "sources": [],
+      "items": [
+        "ginseng",
+        "herbs_parcel"
+      ]
     },
     {
       "id": "lacquer",
@@ -72,6 +95,9 @@
           "title": "국립중앙박물관 · 고려 나전칠기",
           "url": "https://www.museum.go.kr/MUSEUM/contents/M0701040000.do?arcId=2770&catCustomType=post&catId=93&cp=163&schM=view&sv="
         }
+      ],
+      "items": [
+        "najeon"
       ]
     },
     {
@@ -80,7 +106,12 @@
       "history": "고려 백성의 살림은 곡식 농사가 받쳤습니다. 강과 바다의 생선은 장에서 흔히 사고팔았습니다.",
       "adaptation": "장단 들마을은 너른 들판의 곡물 마을로 만든 곳입니다. 강과 바다에서 낚은 생선은 종류마다 값이 다릅니다.",
       "travel": "곡식과 땔감은 싸고 무거워 이익이 작습니다. 가까운 마을끼리 오갈 때 빈 짐칸을 채우는 용도로 좋습니다.",
-      "sources": []
+      "sources": [],
+      "items": [
+        "grain",
+        "firewood",
+        "goryeo_carp"
+      ]
     },
     {
       "id": "money",
@@ -93,7 +124,8 @@
           "title": "국사편찬위원회 · 고려의 화폐제도",
           "url": "https://contents.history.go.kr/front/hm/view.do?levelId=hm_059_0050"
         }
-      ]
+      ],
+      "pic": "Coin"
     }
   ]
 }
