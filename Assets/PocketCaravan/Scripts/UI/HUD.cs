@@ -258,12 +258,7 @@ namespace PocketCaravan
             string me = TradeLedgerUI.Fit(PlayerName(gm), sel != null ? nameMax * .45f : nameMax, false, true);
             float tx = CuteUI.Label(46, y + 13, me, CuteUI.Text, false, true);
             if (sel != null) tx = CuteUI.Label(tx + 4, y + 13.5f, TradeLedgerUI.Fit($"「{sel.label}」", titleBtn.x - 6 - (tx + 4), true, true), CuteUI.Interact, true, true);
-            if (gm.Clock.IsMarketDay)
-            {
-                float bw = CuteUI.Width("장날", true, true) + 10;
-                CuteUI.Box(new Rect(tx + 6, y + 6, bw, 13), 5, CuteUI.Deco, CuteUI.Ink);
-                CuteUI.LabelCenter(tx + 6 + bw / 2f, y + 12.5f, "장날", CuteUI.Ink, true, true);
-            }
+            // 12/06 Sam: 장날 표는 뺀다 (위 날짜를 누르면 나온다)
             // 돈 · 신용
             float cy = y + 30;
             MoneyCoin(46, cy - 4);
