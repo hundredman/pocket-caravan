@@ -138,7 +138,7 @@ namespace PocketCaravan
                 if (GM.GetMemo("title:got:" + t.id, 0f) >= 1f || !SafeMet(t)) continue;
                 GM.SetMemo("title:got:" + t.id, 1f);
                 if (t.id == "guild") continue;   // 상인회 가입은 그쪽 이야기가 따로 알린다
-                Notify.Event($"칭호 「{t.label}」을(를) 얻었어요! Tab 상태 칸의 "칭호"에서 달 수 있어요", 5f);
+                Notify.Event($"칭호 「{t.label}」을(를) 얻었어요! Tab 상태 칸의 칭호 단추로 달 수 있어요", 5f);
                 Sfx.Play("accept");
             }
         }
