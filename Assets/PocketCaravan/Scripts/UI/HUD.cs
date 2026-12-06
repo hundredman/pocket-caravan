@@ -85,7 +85,7 @@ namespace PocketCaravan
         /// <summary>11/08 소지품(I)·메뉴(Esc)도 단추로 (마우스만으로도 할 수 있게). 11/13 Q(여정 수첩) 단추는 뺐다: 왼쪽 할 일 카드를 누르면 열린다</summary>
         static readonly (CuteUI.Pic pic, char key, string label)[] Buttons =
         {
-            (CuteUI.Pic.Sack, 'i', "I"), (CuteUI.Pic.Star5, 'k', "K"), (CuteUI.Pic.Compass, 'm', "M"), (CuteUI.Pic.OpenBook, 'l', "L"), (CuteUI.Pic.Menu, '\x1b', "Esc"),
+            (CuteUI.Pic.Sack, 'i', "I"), (CuteUI.Pic.Compass, 'm', "M"), (CuteUI.Pic.OpenBook, 'l', "L"), (CuteUI.Pic.Menu, '\x1b', "Esc"),
         };
 
         static readonly (string key, string what)[] Keys =
@@ -242,11 +242,22 @@ namespace PocketCaravan
             float repH = CuteUI.WrapHeight(repText, inner, true);
             float h = 30 + 16 + 6 + 12 + repH + 4 + 15 + 15 + 7 + 12 + (p.HasAnyCargo ? 12 : 0) + 8;
             ScreenZones.Mark("hud.card", Rect.MinMaxRect(4, 4, x + w, y + h));
+            // 12/06 Sam: 맵 이름 대신 내 이름 · 달고 있는 칭호, 오른쪽 끝에 "칭호" 단추 (칭호 고르기 창). 카드 전체 누르기(접기)보다 먼저 받는다
+            var titleBtn = new Rect(x + w - 10 - (CuteUI.Width("칭호", true, true) + 12), y + 6, CuteUI.Width("칭호", true, true) + 12, 14);
+            bool titleHit = !UIState.Blocking && CuteUI.Hit(titleBtn, GUIContent.none, GUIStyle.none);
             CuteUI.Card(new Rect(x, y, w, h));
-            if (!UIState.Blocking && CuteUI.Hit(Rect.MinMaxRect(4, 4, x + w, y + h), GUIContent.none, GUIStyle.none)) InputReader.Press('\t');   // 11/08 눌러도 접기
+            if (!titleHit && !UIState.Blocking && CuteUI.Hit(Rect.MinMaxRect(4, 4, x + w, y + h), GUIContent.none, GUIStyle.none)) InputReader.Press('\t');   // 11/08 눌러도 접기
+            if (titleHit) { NetCollection.Open(); Sfx.Play("open", .5f); }
 
-            // 맵 이름 + 장날 (초상 오른쪽)
-            float tx = CuteUI.Label(46, y + 13, map.displayName, CuteUI.Text, false, true);
+            // 이름 · 칭호 + 장날 (초상 오른쪽)
+            bool hover = titleBtn.Contains(Event.current.mousePosition);
+            CuteUI.Box(titleBtn, 6, hover ? CuteUI.Interact : CuteUI.Paper2, hover ? CuteUI.Ink : CuteUI.Line, 1);
+            CuteUI.LabelCenter(titleBtn.center.x, titleBtn.center.y, "칭호", hover ? CuteUI.OnInteract : CuteUI.Text, true, true);
+            var sel = NetCollection.Selected;
+            float nameMax = titleBtn.x - 6 - 46;
+            string me = TradeLedgerUI.Fit(PlayerName(gm), sel != null ? nameMax * .45f : nameMax, false, true);
+            float tx = CuteUI.Label(46, y + 13, me, CuteUI.Text, false, true);
+            if (sel != null) tx = CuteUI.Label(tx + 4, y + 13.5f, TradeLedgerUI.Fit($"「{sel.label}」", titleBtn.x - 6 - (tx + 4), true, true), CuteUI.Interact, true, true);
             if (gm.Clock.IsMarketDay)
             {
                 float bw = CuteUI.Width("장날", true, true) + 10;
@@ -286,6 +297,19 @@ namespace PocketCaravan
 
             CuteUI.Portrait(4, 5, 36);
             return y + h;
+        }
+
+        /// <summary>12/06 상태 칸 이름: 접속 중이면 온라인 이름, 아니면 고른 상인 이름(토비 · 루나 · 보리 · 사피)</summary>
+        static string PlayerName(GameManager gm)
+        {
+            var net = NetClient.I;
+            if (net != null && net.Status == NetClient.State.Online && !string.IsNullOrEmpty(net.MyName)) return net.MyName;
+            var sc = StartChoices.Get();
+            var origin = gm.Player.origin;
+            if (sc != null && origin != null)
+                foreach (var c in sc.choices)
+                    if (c != null && c.origin == origin && !string.IsNullOrEmpty(c.animal)) return c.animal;
+            return "나";
         }
 
         /// <summary>오른쪽 위 단추: 자루(소지품)·나침반(지도)·펼친 책(장부)·메뉴. 아래에 중립 키캡</summary>

@@ -8,6 +8,8 @@ namespace PocketCaravan
     /// 위: 적재량(무게) 막대 · 운반 수단 · 돈. 왼쪽: 물건 칸(그림 · 개수) + 배달 주머니(맡은 의뢰 짐 · 목적지 · 남은 시간).
     /// 오른쪽: 고른 칸의 물품 정보(무게 · 평균 원가 · 확인한 판매처). 방향키로 칸을 고르고 I/Esc로 닫는다. 열려 있는 동안 이동·시간은 멈춘다(UIState.Blocking).
     /// 데이터는 읽기만 한다(버리기·쓰기 없음). 튜토리얼 등은 Opened 이벤트를 듣는다.
+    /// 12/06 Sam: 위 적재량·돈 줄 아래에 탭 두 개 — "물품"(지금까지의 칸 · 배달 주머니 · 물품 정보) · "희귀품"(NetCollection.DrawRareTab, 상인회에 팔기).
+    ///   희귀품은 짐 무게에 들지 않는 따로 칸이라 탭으로 나눴다. /도감 · 낙찰 알림의 안내도 여기로.
     /// </summary>
     public sealed class InventoryUI : MonoBehaviour
     {
@@ -17,6 +19,8 @@ namespace PocketCaravan
 
         const int Cols = 6;
         int openedFrame, selected;
+        int tab, rarePick = -1;   // 12/06 0 물품 · 1 희귀품
+        static InventoryUI inst;
         Vector2 contractScroll, itemScroll, detailScroll;
         int columns = Cols, visibleSelection = -1;
         Vector2 lastItemViewSize;
@@ -29,9 +33,19 @@ namespace PocketCaravan
             var gm = GameManager.I;
             if (IsOpen || UIState.Blocking || gm == null || gm.IsTravelling) return;
             if (!UIState.TryOpen(this, Close)) return;
-            IsOpen = true; openedFrame = Time.frameCount; selected = -1; visibleSelection = -1; itemScroll = detailScroll = Vector2.zero;   // 11/19 열 때는 고르기 전
+            IsOpen = true; openedFrame = Time.frameCount; selected = -1; tab = 0; rarePick = -1; visibleSelection = -1; itemScroll = detailScroll = Vector2.zero;   // 11/19 열 때는 고르기 전
             Sfx.Play("open");
             Opened?.Invoke();
+        }
+
+        void Awake() => inst = this;
+
+        /// <summary>12/06 희귀품 탭으로 연다 (채팅 /도감 · 온라인 창 단추)</summary>
+        public static void OpenRares()
+        {
+            if (inst == null) return;
+            if (!inst.IsOpen) inst.Open();
+            if (inst.IsOpen) inst.tab = 1;
         }
 
         public void Close()
@@ -47,7 +61,7 @@ namespace PocketCaravan
             {
                 if (Time.frameCount != openedFrame && (InputReader.InventoryPressed() || InputReader.CancelPressed())) { Close(); return; }
                 var mv = InputReader.MovePressed();
-                if (mv != Vector2Int.zero && rows.Count > 0)
+                if (tab == 0 && mv != Vector2Int.zero && rows.Count > 0)
                     selected = selected < 0 ? 0 : Mathf.Clamp(selected + mv.x - mv.y * columns, 0, rows.Count - 1);   // 11/19 고르기 전이면 첫 칸부터
             }
             else if (InputReader.InventoryPressed() && !UIState.JustClosed) Open();
@@ -78,7 +92,7 @@ namespace PocketCaravan
             Collect(gm);
             UIStyle.Begin();
             GUI.depth = -10;
-            float width = Mathf.Min(500, UIStyle.VirtualWidth - 16), height = Mathf.Min(290, UIStyle.VirtualHeight - 34);
+            float width = Mathf.Min(500, UIStyle.VirtualWidth - 16), height = Mathf.Min(318, UIStyle.VirtualHeight - 34);   // 12/06 290 → 318 (탭 자리)
             var r = lastWindow = new Rect(Mathf.Round((UIStyle.VirtualWidth - width) / 2), Mathf.Round((UIStyle.VirtualHeight - height) / 2 + 8), width, height);
             CuteUI.Dim(); CuteUI.Window(r); CuteUI.TitlePlate(r.center.x, r.y - 11, "소지품");
             var paper = CuteUI.Paper;
@@ -99,11 +113,28 @@ namespace PocketCaravan
             CuteUI.LabelRight(r.xMax - 18, ty, money, CuteUI.Text, false, true);
             CuteUI.Icon(CuteUI.Pic.Coin7, r.xMax - 18 - CuteUI.Width(money, false, true) - 11, ty - 4);
 
+            // ---- 12/06 탭: 물품 · 희귀품 (위 적재량 · 돈 줄은 두 탭 공용) ----
+            var content = new Rect(r.x + 12, r.y + 72, width - 24, r.yMax - 28 - (r.y + 72));
+            CuteUI.Box(content, 7, CuteUI.Paper, CuteUI.Ink);
+            float tabX = content.x + 6;
+            if (CuteUI.Tab(tabX, content.y, "물품", CuteUI.Pic.Sack, tab == 0, out float tw0) && tab != 0) { tab = 0; Sfx.Play("open", .4f); }
+            tabX += tw0 + 3;
+            if (CuteUI.Tab(tabX, content.y, $"희귀품 {NetCollection.Kinds}/{NetCollection.Rares.Length}", CuteUI.Pic.Star5, tab == 1, out float tw1) && tab != 1) { tab = 1; Sfx.Play("open", .4f); }
+
             // ---- 가운데: 왼쪽 목록(약 60%) · 오른쪽 정보(약 40%) ----
-            float bodyTop = r.y + 50, bodyBottom = r.yMax - 30;
+            float bodyTop = content.y + 4, bodyBottom = content.yMax - 4;
             float innerW = width - 36;
             float leftW = Mathf.Round(innerW * .6f);
             float gx = r.x + 18;
+            if (tab == 1)
+            {
+                float rs = gx + leftW;
+                for (float yy = bodyTop + 4; yy < bodyBottom; yy += 3) CuteUI.Fill(new Rect(rs, yy, 1, 1), CuteUI.Line);
+                NetCollection.DrawRareTab(new Rect(gx, bodyTop + 4, leftW - 12, bodyBottom - bodyTop - 4), new Rect(rs + 12, bodyTop, r.xMax - 18 - (rs + 12), bodyBottom - bodyTop), ref rarePick);
+                CuteUI.Label(r.x + 18, r.yMax - 17, "칸을 눌러 고르기 · I / Esc 닫기", CuteUI.Sub, true);
+                CuteUI.LabelRight(r.xMax - 18, r.yMax - 17, "희귀품은 만국 상인회 값으로 팔아요", CuteUI.Sub, true);
+                return;
+            }
             int newColumns = Mathf.Clamp(Mathf.FloorToInt((leftW - 8 + CellGap) / (Cell + CellGap)), 1, 8);
             if (columns != newColumns) visibleSelection = -1;
             columns = newColumns;
