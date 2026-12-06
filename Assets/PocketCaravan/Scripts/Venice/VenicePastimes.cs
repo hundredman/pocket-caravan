@@ -401,7 +401,7 @@ namespace PocketCaravan
                 {
                     correct++; Cheer(1.2f); Confetti(W / 2f, H - 60f); Sfx.Play("success", .55f);
                     Pop(Cheers[UnityEngine.Random.Range(0, Cheers.Length)], new Vector2(W / 2f, 30), CuteUI.Up);
-                    len = Mathf.Min(7, len + 1);
+                    len = Mathf.Min(5, len + 1);   // 기둥은 가운데 다섯까지 (양끝엔 사공과 탄 사람)
                 }
                 else { mistakes++; Shake(.4f); Sfx.Play("bump", .45f); Pop("차례가 달라요…", new Vector2(W / 2f, 30), CuteUI.Down); }
             }
@@ -459,10 +459,10 @@ namespace PocketCaravan
                 float bob = Mathf.Round(Mathf.Sin(Time.unscaledTime * 2f) * 1f);
                 // 앞 배 (본보기)
                 float mx = ModelX;
-                if (mx > -500f) DrawBarge(mx, bob, want, want.Count, -1);
+                if (mx > -500f) DrawBarge(mx, bob, want, want.Count, -1, false);
                 // 내 배
                 float my = MineX;
-                if (my > -500f) DrawBarge(my, bob, got, len, ph == Phase.Hang ? got.Count : -1);
+                if (my > -500f) DrawBarge(my, bob, got, len, ph == Phase.Hang ? got.Count : -1, true);
                 // 판정: 틀린 기둥에 붉은 표시 (판정 뒤에만)
                 if (ph == Phase.Judge && !lastOk)
                     for (int i = 0; i < len; i++)
@@ -483,10 +483,12 @@ namespace PocketCaravan
                 }
                 Overlay();
             }
-            void DrawBarge(float cx, float bob, List<int> orn, int posts, int next)
+            void DrawBarge(float cx, float bob, List<int> orn, int posts, int next, bool mine)
             {
-                // 고물의 사공
-                Pic("People/gondolier_r" + (G.Blink(2) ? 1 : 0), cx - BargeW / 2f + 14f, BargeBottom - 26f + bob);
+                // 고물의 사공과 이물에 탄 사람 (앞 배에는 축제 신부, 내 배에는 나). 발은 뱃전에 가려진다
+                Pic("People/gondolier_r" + (G.Blink(2) ? 1 : 0), cx - BargeW / 2f + 24f, BargeBottom - 12f + bob);
+                if (mine) Me(cx + BargeW / 2f - 26f, BargeBottom - 12f + bob, false, true);
+                else Pic("People/lady_d0", cx + BargeW / 2f - 26f, BargeBottom - 12f + bob);
                 Pic("barge", cx, BargeBottom + bob);
                 for (int i = 0; i < posts; i++)
                 {
@@ -505,7 +507,7 @@ namespace PocketCaravan
         {
             new Place { map = "venice_rialto", game = typeof(BridgePush), at = new Vector2Int(42, 35) },
             new Place { map = "venice_santerasmo", game = typeof(Crossbow), at = new Vector2Int(33, 27) },
-            new Place { map = "venice_burano", game = typeof(Marie), at = new Vector2Int(30, 30) },   // 자리는 화면 보고 다시 고름
+            new Place { map = "venice_burano", game = typeof(Marie), at = new Vector2Int(33, 36) },   // 북쪽으로 튀어나온 돌 부두 (바구니 옆)
         };
         static bool Free(MapRoot mr, Vector3Int c) => mr.IsWalkable(c) && Interactable.At(c) == null;
         static Vector3? Near(MapRoot mr, Vector3Int want)

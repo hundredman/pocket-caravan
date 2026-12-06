@@ -74,7 +74,7 @@ def bg_stones():
 
 def stone(k):
     """둥근 들돌 셋 (k=0 작음 · 1 중간 · 2 큼)"""
-    w, h = (12, 16, 21)[k], (9, 12, 15)[k]
+    w, h = (8, 11, 14)[k], (6, 8, 10)[k]        # 창에서 2배: 큰 돌도 들었을 때 얼굴이 보이게
     im = Image.new("RGBA", (w, h))
     d = ImageDraw.Draw(im)
     d.ellipse([0, 0, w - 1, h - 1], fill=INK)

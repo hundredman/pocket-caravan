@@ -33,7 +33,9 @@ namespace PocketCaravan
 
         const float Length = 45f, HoldTime = 3f;
         static readonly string[] Names = { "작은 들돌", "장정 들돌", "그레티르 돌" };
-        static readonly float[] Gain = { .11f, .085f, .065f }, Slip = { .35f, .5f, .62f }, Wobble = { 1.1f, 1.5f, 1.9f };
+        // 12/06 녹화 점검: 큰 돌은 1초에 8번쯤 눌러야 올라간다 (6번이면 겨우, 작은 돌은 누구나)
+        static readonly float[] Gain = { .1f, .1f, .1f }, Slip = { .3f, .45f, .55f }, Wobble = { 1.1f, 1.5f, 1.9f };
+        const float StoneScale = 2f, Rise = 16f;   // 창에서 돌 크기, 가슴까지 올리는 높이 (사람 키 48)
         enum Phase { Lift, Hold, Place, Drop }
         Phase ph; float phT, lift, tilt, tiltV, holdT, strain; int stone, placed;
 #pragma warning disable 0649
@@ -124,7 +126,7 @@ namespace PocketCaravan
                 G.Put(P(hop ? i + 4 : i), fx[i], Back - (hop ? 4f : 0f), 2f, i >= 2);
             }
             // 아직 안 든 돌들 (오른쪽 땅) · 돌담에 올린 돌 (오른쪽 뒤)
-            for (int k = stone + 1; k < 3; k++) G.Put(A("stone_" + k), W / 2f + 60f + (k - stone) * 46f, Feet, 2f, false);
+            for (int k = stone + 1; k < 3; k++) G.Put(A("stone_" + k), W / 2f + 50f + (k - stone) * 38f, Feet, StoneScale, false);
             for (int k = 0; k < placed; k++) G.Put(A("stone_" + k), 280f + k * 22f, 62f - k * 2f, 1f, false);
             // 나 (앞모습). 힘줄 때 살짝 눌린다
             var pc = PlayerController.Instance;
@@ -136,24 +138,24 @@ namespace PocketCaravan
             // 들돌: 땅(무릎 앞) → 가슴 높이
             if (stone < 3 && ph != Phase.Place)
             {
-                float h = ph == Phase.Drop ? Mathf.Max(0f, 1f - phT * 4f) * 40f : Mathf.SmoothStep(0f, 1f, lift) * 40f;
+                float h = ph == Phase.Drop ? Mathf.Max(0f, 1f - phT * 4f) * Rise : Mathf.SmoothStep(0f, 1f, lift) * Rise;
                 float sx = ph == Phase.Drop ? MeX + Mathf.Sign(tilt) * 22f : StoneX;
                 float shake = ph == Phase.Hold && Mathf.Abs(tilt) > .6f ? Mathf.Round(Mathf.Sin(Time.unscaledTime * 40f)) : 0f;
-                G.Put(A("stone_" + stone), sx + shake, Feet + 2f - h, 2f, false);
+                G.Put(A("stone_" + stone), sx + shake, Feet + 2f - h, StoneScale, false);
             }
             else if (ph == Phase.Place && stone < 3)
             {
                 // 돌담으로 굴려 올린다
                 float k = Mathf.Clamp01(phT / 1f);
-                var from = new Vector2(MeX, Feet - 38f); var to = new Vector2(280f + (placed - 1) * 22f, 62f - (placed - 1) * 2f);
+                var from = new Vector2(MeX, Feet + 2f - Rise); var to = new Vector2(280f + (placed - 1) * 22f, 62f - (placed - 1) * 2f);
                 var p = Vector2.Lerp(from, to, k); p.y -= Mathf.Sin(k * Mathf.PI) * 20f;
-                G.Put(A("stone_" + stone), p.x, p.y, Mathf.Lerp(2f, 1f, k), false);
+                G.Put(A("stone_" + stone), p.x, p.y, Mathf.Lerp(StoneScale, 1f, k), false);
             }
             Overlay();
         }
 
         // ---------------- 자리 ----------------
-        static readonly (string map, Vector2Int at)[] Places = { ("north_herd", new Vector2Int(30, 30)) };   // 자리는 화면 보고 다시 고름
+        static readonly (string map, Vector2Int at)[] Places = { ("north_herd", new Vector2Int(27, 52)) };   // 헛간 앞 마당, 건초 더미와 썰매 사이 (화면 보고 고름)
 
         class Runner : MonoBehaviour
         {

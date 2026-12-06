@@ -48,7 +48,7 @@ def bg_marie():
 
 
 def barge():
-    """옆에서 본 행렬 배 (붉은 몸통, 금 띠, 위에 장식 기둥 일곱). 104x20. 기둥 x = 14 + i*12, 기둥 꼭대기 y = 2"""
+    """옆에서 본 행렬 배 (붉은 몸통, 금 띠, 위에 장식 기둥 다섯). 104x20. 기둥 x = 14 + i*12, 기둥 꼭대기 y = 2"""
     im = Image.new("RGBA", (104, 20))
     d = ImageDraw.Draw(im)
     red, dark, gold, wood = (150, 40, 48, 255), (96, 28, 36, 255), (226, 186, 96, 255), (120, 84, 60, 255)
@@ -59,7 +59,7 @@ def barge():
     d.polygon([(98, 12), (103, 5), (104, 6), (101, 12)], fill=red)          # 이물
     d.point((103, 5), fill=gold)
     d.polygon([(4, 12), (0, 7), (1, 6), (6, 12)], fill=red)                 # 고물
-    for i in range(7):
+    for i in range(1, 6):                       # 가운데 다섯 (양끝은 사공·탄 사람 자리)
         x = 14 + i * 12
         d.rectangle([x, 2, x, 10], fill=wood)
         d.point((x, 2), fill=gold)
