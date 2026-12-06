@@ -33,7 +33,7 @@ namespace PocketCaravan
         protected override Sprite BgSprite(string bg) => Resources.Load<Sprite>("Arabia/Pearl/" + bg);
         static Sprite A(string n) => Resources.Load<Sprite>("Arabia/Pearl/" + n);
 
-        const float Length = 45f, Breath = 9f, Surface = 26f, BoatX = 244f;   // 배 그림 (bg_sea의 다우, 화면 x 192~256)
+        const float Length = 45f, Breath = 9f, Surface = 44f, BoatX = 244f;   // 배 그림 (bg_sea의 다우, 화면 x 192~256)
         enum Phase { Down, Floor, Up, Deck }
         Phase phase; float px, py, breath, phaseT, pry; int target = -1, carry, oysters, pearls, bigs; bool face = true;
         readonly List<float> beds = new List<float>();
@@ -168,9 +168,10 @@ namespace PocketCaravan
             if (phase == Phase.Deck)
                 for (int i = 0; i < opened.Count; i++)
                 {
-                    // 뱃전 위에 나란히 (배 안쪽에만)
-                    float ox = BoatX - 44f + (i % 4) * 16f;
-                    float oy = Surface - 4f - (i / 4) * 8f;
+                    // 배 앞 물 위에 띄운 판자 위에 나란히 (겹치지 않게 24칸씩). 12/06 녹화 점검: 배 위에 겹쳐 그리니 회색 덩어리로 보였다
+                    float x0 = BoatX - 30f - (opened.Count - 1) * 12f;
+                    if (i == 0) { G.F(x0 - 16f, Surface + 14f, (opened.Count - 1) * 24f + 32f, 5f, new Color32(150, 108, 70, 255)); G.F(x0 - 16f, Surface + 14f, (opened.Count - 1) * 24f + 32f, 1f, new Color32(196, 150, 100, 255)); }
+                    float ox = x0 + i * 24f, oy = Surface + 14f;
                     G.Put(A("oyster_open"), ox, oy, 2f, false);
                     if (opened[i] > 0) G.Put(A("pearl"), ox, oy - 6f, opened[i] == 2 ? 3f : 2f, false);
                 }

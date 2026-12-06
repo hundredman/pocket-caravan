@@ -25,22 +25,22 @@ namespace PocketCaravan
         public override string MapSprite => "";
         public override string Title => "노 위 걷기";
         public override string Where => "비르카 부두 · 긴 배";
-        public override string Hint => "노가 물 위로 올라왔을 때 Space로 다음 노에 건너뛰어요. 밟은 노가 물에 잠기면 빠져요. 30초.";
+        public override string Hint => "앞 노가 물 위로 올라왔을 때 Space로 건너뛰어요. 뱃머리까지 건너면 고물로 돌아가 다시. 밟은 노가 잠기면 빠져요. 30초.";
         protected override string Greeter => "긴 배 키잡이";
         protected override string Greeting => "올라프 왕은 저어 가는 배의 노를 밟고 건넜대요.\n한번 해 볼래요? 노가 올라올 때 뛰어요.";
         protected override Sprite BgSprite(string bg) => Resources.Load<Sprite>("North/Pastimes/" + bg);
 
         const int Oars = 8;
         const float Length = 30f;
-        int at, dir = 1, crossed, falls; float hop, fallT; bool falling;
+        int at, crossed, falls, rows; float hop, fallT, backT; bool falling;
 #pragma warning disable 0649
         bool autoForTest;
 #pragma warning restore 0649
         protected override string Status => $"남은 {Mathf.Max(0f, Length - Mathf.Max(0f, t - Ready)):0}초 · 건넌 노 {crossed} · 최고 {BestOf()}";
-        protected override void Begin() { Fresh(); at = 0; dir = 1; crossed = falls = 0; hop = fallT = 0f; falling = false; }
+        protected override void Begin() { Fresh(); at = 0; crossed = falls = rows = 0; hop = fallT = backT = 0f; falling = false; }
 
-        float Speed => 3.2f + crossed * .05f;                              // 젓는 빠르기 (건널수록 빨라진다)
-        float Up(int i) => Mathf.Sin((t - Ready) * Speed - i * .9f);     // 1이면 물 위로 들림, -1이면 물속
+        float Speed => 2.4f + crossed * .02f;                              // 젓는 빠르기 (건널수록 빨라진다)
+        float Up(int i) => Mathf.Sin((t - Ready) * Speed - i * 1f);     // 1이면 물 위로 들림, -1이면 물속
         float PortX(int i) => 72f + i * 32f;
         const float PortY = 81f, WaterY = 92f;
         // 12/06 녹화 점검: 노가 짧아 배 안에 선 것처럼 보여서, 노를 길게 빼고 뱃전 밖 노 자루 중간에 선다
@@ -52,22 +52,33 @@ namespace PocketCaravan
             hop = Mathf.Max(0f, hop - dt * 5f);
             if (!Playing) return;
             if (t - Ready >= Length) { End(); return; }
+            if (backT > 0f)
+            {
+                backT -= dt;
+                // 고물 첫 노가 막 올라올 때 올라선다
+                if (backT <= 0f) { at = 0; if (!(Mathf.Cos((t - Ready) * Speed) > 0f && Up(0) > -.2f)) backT = .02f; else hop = .4f; }
+                return;
+            }
             if (falling)
             {
                 fallT += dt;
-                // 배에 다시 올라 같은 노에서 잇는다. 그 노가 물 위로 올라온 뒤에 올라서야 곧바로 또 빠지지 않는다
-                if (fallT >= 1.1f && Up(at) > .2f) { falling = false; hop = 1f; }
+                // 배에 다시 올라 같은 노에서 잇는다. 그 노가 막 올라오기 시작할 때 올라서야
+                // 다음 노로 건널 틈이 한 번 온전히 생긴다 (내려가는 중에 올라서면 곧바로 또 빠지는 일이 되풀이됐다)
+                bool rising = Mathf.Cos((t - Ready) * Speed - at * 1f) > 0f;
+                if (fallT >= 1.1f && rising && Up(at) > -.2f) { falling = false; hop = .4f; }
                 return;
             }
-            int next = at + dir;
-            bool press = autoForTest ? Up(next) > .45f && hop <= 0f : InputReader.InteractPressed();
+            int next = at + 1;
+            bool press = hop <= 0f && (autoForTest ? Up(next) > .6f : InputReader.InteractPressed());   // 뛰는 중(0.2초)에는 다시 못 뛴다
             if (press)
             {
                 hop = 1f;
                 if (Up(next) > .2f)
                 {
                     at = next; crossed++; Sfx.Play("step", .4f);
-                    if (at == Oars - 1 || at == 0) { dir = -dir; Pop("돌아서!", new Vector2(Stand(at).x, 30), CuteUI.Up); Cheer(); }
+                    // 뱃머리 노까지 건너면 뱃전을 타고 고물로 돌아가 다시 건넌다.
+                    // (12/06 녹화 점검: 거꾸로 건너면 노 물결을 거슬러 틈이 계속 좁아져 빠지기만 했다)
+                    if (at == Oars - 1) { rows++; backT = .9f; Pop($"{rows}줄!", new Vector2(Stand(at).x, 30), CuteUI.Up); Cheer(); }
                 }
                 else Fall(next);
                 return;
@@ -84,9 +95,9 @@ namespace PocketCaravan
         void End()
         {
             int best = BestOf(); bool rec = crossed > best; if (rec) Memo.Set("oars:best", crossed);
-            grade = crossed >= 20 ? 3 : crossed >= 12 ? 2 : crossed >= 6 ? 1 : 0;
+            grade = crossed >= 35 ? 3 : crossed >= 20 ? 2 : crossed >= 8 ? 1 : 0;
             Finale(W / 2f, 40f);
-            int coins = crossed >= 6 ? Mathf.Min(25, crossed) : 0;
+            int coins = crossed >= 6 ? Mathf.Min(25, 5 + crossed / 2) : 0;   // 6개 8냥 · 20개 15냥 · 40개 25냥
             if (coins > 0 && !DoneToday()) { GameManager.I.Player.money += coins; Memo.MarkToday("oars:day"); result = $"노 {crossed}개를 건넜다! 노잡이들이 {coins}냥을 모아 줬다."; Sfx.Play("levelup", .6f); }
             else if (coins > 0) result = $"노 {crossed}개를 건넜다! (오늘 몫은 이미 받았다)";
             else result = $"노 {crossed}개… 노가 올라올 때 뛰어야 한다.";
@@ -115,13 +126,20 @@ namespace PocketCaravan
             {
                 var s = Stand(at);
                 float k = Mathf.Clamp01(fallT / .3f);
-                if (fallT < .3f) Me(s.x, s.y + k * 20f, true, dir < 0);
+                if (fallT < .3f) Me(s.x, s.y + k * 20f, true, false);
                 else { G.F(s.x - 9, WaterY - 3, 18, 3, new Color32(236, 246, 250, 255)); }   // 물에서 노가 올라오길 기다린다
             }
             else
             {
                 var s = Stand(at) + new Vector2(0f, -Mathf.Sin(hop * Mathf.PI) * 8f);   // 막 건너뛴 참이면 살짝 떠 있다
-                Me(s.x, s.y, hop > .3f, dir < 0);
+                if (backT > 0f)
+                {
+                    // 뱃전 위를 걸어 고물로 (방패 줄 바로 위)
+                    float k = 1f - Mathf.Clamp01(backT / .9f);
+                    s = new Vector2(Mathf.Lerp(Stand(Oars - 1).x, Stand(0).x, k), PortY - 6f - Mathf.Abs(Mathf.Sin(k * Mathf.PI * 4f)) * 3f);
+                    Me(s.x, s.y, false, true);
+                }
+                else Me(s.x, s.y, hop > .3f, false);
             }
             // 물결 (배 아래)
             G.F(0, WaterY, W, 1, new Color32(140, 176, 196, 255));

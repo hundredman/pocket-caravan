@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw  # noqa: E402
 
 W, H = 176, 66
 OUT = os.path.join(g.ROOT, "Resources", "Arabia", "Pearl")
-SURF, BED = 13, 56                         # 물 위 끝 줄, 바닥이 시작하는 줄
+SURF, BED = 22, 56                         # 물 위 끝 줄, 바닥이 시작하는 줄
 INK = g.INK
 
 
