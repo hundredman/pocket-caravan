@@ -12,6 +12,10 @@
           "title": "Wikipedia · Silk Road",
           "url": "https://en.wikipedia.org/wiki/Silk_Road"
         }
+      ],
+      "items": [
+        "transit_wool",
+        "transit_resin"
       ]
     },
     {
@@ -20,7 +24,12 @@
       "history": "길목 마을들은 자기 땅에서 나는 것을 지나가는 상인에게 팔았습니다. 양 떼를 치는 초원의 양모, 소나무 숲의 송진, 강가의 말린 생선 같은 것들입니다.",
       "adaptation": "중앙 대륙의 물건은 어느 한 문명의 특산물이 아니라 길목의 살림살이로 만들었습니다.",
       "travel": "값은 낮지만 어느 지역에서나 조금씩 팔립니다. 빈 짐칸을 채우기 좋습니다.",
-      "sources": []
+      "sources": [],
+      "items": [
+        "transit_wool",
+        "transit_resin",
+        "transit_driedfish"
+      ]
     },
     {
       "id": "center_road",
@@ -28,7 +37,8 @@
       "history": "중세 상인의 길에는 도적과 통행세, 궂은 날씨가 늘 따랐습니다. 그래서 상인들은 무리를 지어 다녔습니다.",
       "adaptation": "도적은 정해진 몇몇 길에만 나옵니다. 도적의 모습과 사건은 게임을 위해 만들었습니다.",
       "travel": "값비싼 짐을 실었을 때는 도적이 나오는 길을 피해 돌아가는 것도 방법입니다.",
-      "sources": []
+      "sources": [],
+      "pic": "Compass"
     }
   ]
 }

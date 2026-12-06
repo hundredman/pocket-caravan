@@ -20,6 +20,10 @@ namespace PocketCaravan
         {
             public string id, title, history, adaptation, travel;
             public Source[] sources;
+            /// <summary>12/06 그림: 관련 물건 아이디 · 목록 아이콘(CuteUI.Pic 이름, 물건이 없을 때) · 그림 경로(비우면 Pictures/아이디) · 지역 그림을 빌릴 때 볼 곳(0~1)</summary>
+            public string[] items;
+            public string pic, picture;
+            public float[] view;
         }
         [Serializable] public class Book { public string heading; public Card[] cards; }
 
@@ -119,6 +123,106 @@ namespace PocketCaravan
             }
         }
 
+        // ---- 그림 (12/06 Sam "글만 있어서 지루하다") ----
+        // 항목마다 위에 그 장소 그림 띠 + 관련 물건 아이콘. 목록 줄에도 작은 아이콘.
+        // 그림: Resources/CommerceGuide/Pictures/<id> (게임 맵을 그대로 찍은 것). 없으면 지역 시작 화면 그림의 일부를 쓴다.
+        static readonly string[] BookPictures = { null, "StartScreen/start_goryeo", "StartScreen/start_venice", "StartScreen/start_arabia", "StartScreen/start_north", null };
+        readonly System.Collections.Generic.Dictionary<string, Texture2D> pictures = new System.Collections.Generic.Dictionary<string, Texture2D>();
+        readonly System.Collections.Generic.Dictionary<string, ItemData> itemCache = new System.Collections.Generic.Dictionary<string, ItemData>();
+
+        Texture2D Picture(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            if (!pictures.TryGetValue(path, out var tex)) { tex = Resources.Load<Texture2D>(path); pictures[path] = tex; }
+            return tex;
+        }
+
+        ItemData Item(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            if (itemCache.TryGetValue(id, out var it)) return it;
+            it = GameManager.I != null ? GameManager.I.ItemById(id) : null;
+            if (it != null) itemCache[id] = it;
+            return it;
+        }
+
+        /// <summary>목록 줄·제목 옆 작은 그림: 관련 물건 첫째 아이콘, 없으면 카드의 pic 이름, 그것도 없으면 두루마리</summary>
+        void CardIcon(Card c, float x, float y)
+        {
+            var it = c.items != null && c.items.Length > 0 ? Item(c.items[0]) : null;
+            if (it != null && it.icon != null) { CuteUI.Sprite(it.icon, new Rect(x, y, 16, 16)); return; }
+            var pic = CuteUI.Pic.Scroll;
+            if (!string.IsNullOrEmpty(c.pic)) Enum.TryParse(c.pic, out pic);
+            var ps = CuteUI.PicSize(pic);
+            CuteUI.Icon(pic, Mathf.Round(x + (16 - ps.x) / 2f), Mathf.Round(y + (16 - ps.y) / 2f));
+        }
+
+        /// <summary>그림 띠. 그림은 원래 크기(그림 1칸 = 화면 1칸)로 잘라 보여 준다 (늘리면 픽셀이 뭉개져서)</summary>
+        void DrawBanner(Rect b, Card c)
+        {
+            CuteUI.Box(b, 8, CuteUI.Paper2, CuteUI.Line, 1);
+            var inner = new Rect(b.x + 2, b.y + 2, b.width - 4, b.height - 4);
+            var tex = Picture(string.IsNullOrEmpty(c.picture) ? "CommerceGuide/Pictures/" + c.id : c.picture);
+            bool own = tex != null;
+            if (!own) tex = Picture(BookPictures[bookIndex]);
+            if (tex != null && Event.current.type == EventType.Repaint)
+            {
+                // 지역 그림을 빌려 쓸 때는 카드마다 다른 곳을 보여 준다 (view = 가운데 0~1, 없으면 순서대로 퍼뜨림)
+                float cx = .5f, cy = .5f;
+                if (c.view != null && c.view.Length >= 2) { cx = c.view[0]; cy = c.view[1]; }
+                else if (!own) { int n = Mathf.Max(1, Content.cards.Length); cx = .5f; cy = (selected + .5f) / n; }
+                float w = Mathf.Min(inner.width, tex.width), h = Mathf.Min(inner.height, tex.height);
+                float sx = Mathf.Clamp(cx * tex.width - w / 2f, 0, tex.width - w), sy = Mathf.Clamp((1f - cy) * tex.height - h / 2f, 0, tex.height - h);
+                var dst = new Rect(inner.x + (inner.width - w) / 2f, inner.y + (inner.height - h) / 2f, w, h);
+                GUI.DrawTextureWithTexCoords(dst, tex, new Rect(sx / tex.width, sy / tex.height, w / tex.width, h / tex.height));
+            }
+            else if (tex == null)
+            {
+                // 그림이 없는 책(기본): 네 지역 그림을 조금씩 나란히
+                float qw = Mathf.Floor(inner.width / 4f);
+                for (int k = 0; k < 4; k++)
+                {
+                    var t = Picture(BookPictures[k + 1]);
+                    if (t == null || Event.current.type != EventType.Repaint) continue;
+                    float w = Mathf.Min(qw - (k < 3 ? 2 : 0), t.width), h = Mathf.Min(inner.height, t.height);
+                    float sy = (t.height - h) * (.35f + .1f * (selected % 3));
+                    GUI.DrawTextureWithTexCoords(new Rect(inner.x + k * qw, inner.y, w, h), t, new Rect((t.width - w) / 2f / t.width, sy / t.height, w / t.width, h / t.height));
+                }
+            }
+
+            // 아래 왼쪽: 제목 명패 (그림 위에 글씨를 바로 쓰지 않고 종이 위에)
+            float tw = CuteUI.Width(c.title, false, true);
+            var plate = new Rect(b.x + 6, b.yMax - 25, tw + 34, 20);
+            CuteUI.Box(plate, 7, CuteUI.Paper, CuteUI.Ink, 1, 1);
+            CardIcon(c, plate.x + 5, plate.y + 2);
+            CuteUI.Label(plate.x + 25, plate.center.y, c.title, CuteUI.Text, false, true);
+
+            // 아래 오른쪽: 관련 물건 (아이콘 + 이름, 자리가 모자라면 아이콘만)
+            if (c.items == null || c.items.Length == 0) return;
+            var shown = new System.Collections.Generic.List<ItemData>();
+            foreach (var id in c.items) { var it = Item(id); if (it != null) shown.Add(it); }
+            if (shown.Count == 0) return;
+            float room = b.xMax - 6 - (plate.xMax + 8);
+            bool names = true;
+            float total = 0;
+            foreach (var it in shown) total += 22 + CuteUI.Width(it.displayName, true) + 6 + 3;
+            if (total > room) { names = false; total = shown.Count * 23; }
+            float x = b.xMax - 6 - total + 3;
+            foreach (var it in shown)
+            {
+                float cw = names ? 22 + CuteUI.Width(it.displayName, true) + 6 : 20;
+                var chip = new Rect(x, b.yMax - 25, cw, 20);
+                if (chip.x < plate.xMax + 6) { x += cw + 3; continue; }
+                CuteUI.Box(chip, 7, CuteUI.Paper, CuteUI.Line, 1, 1);
+                TradeLedgerUI.ItemIcon(it, chip.x + 2, chip.y + 2, 1);
+                if (names) CuteUI.Label(chip.x + 20, chip.center.y, it.displayName, CuteUI.Sub, true);
+                x += cw + 3;
+            }
+        }
+
+        // 화면 검사(GoryeoPaperWindowsReview)가 읽는 자리
+        Rect lastWindow, listViewport, pageViewport;
+
         void OnGUI()
         {
             if (!IsOpen) return;
@@ -126,40 +230,45 @@ namespace PocketCaravan
             GUI.depth = -10;
             float width = Mathf.Min(560, UIStyle.VirtualWidth - 16), height = UIStyle.WindowHeight(300) - 6;
             var r = new Rect(Mathf.Round((UIStyle.VirtualWidth - width) / 2), Mathf.Round((UIStyle.VirtualHeight - height) / 2 + 6), width, height);
+            lastWindow = r;
             CuteUI.Dim(); CuteUI.Window(r); CuteUI.TitlePlate(r.center.x, r.y - 11, "상업 백과");
             CuteUI.Keycap(r.xMax - 32 - CuteUI.KeycapWidth("Esc") - 3, r.y - 3, "Esc");
             if (CuteUI.CloseButton(r.xMax - 32f, r.y - 9f)) { Close(); return; }
-            bool empty = Content == null || Content.cards == null || Content.cards.Length == 0;
-            if (empty) { DrawBooks(r); CuteUI.LabelCenter(r.center.x, r.center.y, "이 책은 아직 준비하지 못했어요", CuteUI.Sub); return; }
-            selected = Mathf.Clamp(selected, 0, Content.cards.Length - 1);
-
-            // ---- 왼쪽: 항목 목록 ----
-            float listW = Mathf.Round(Mathf.Clamp(width * .27f, 112, 140));
+            // 12/06 Sam "글씨가 다른 UI 위에 쓰여진다": 예전에는 항목 제목이 책 단추 줄과 같은 높이에 그려져 단추 위에 겹쳤다.
+            // 이제 맨 위 한 줄은 책 단추만, 그 아래부터 왼쪽 목록 · 오른쪽 그림 띠 · 탭 · 글 상자를 칸을 나눠 그린다.
             DrawBooks(r);
-            float listBottom = r.yMax - 16;
-            var list = new Rect(r.x + 16, r.y + 44, listW, listBottom - (r.y + 44));
+            bool empty = Content == null || Content.cards == null || Content.cards.Length == 0;
+            if (empty) { CuteUI.LabelCenter(r.center.x, r.center.y, "이 책은 아직 준비하지 못했어요", CuteUI.Sub); return; }
+            selected = Mathf.Clamp(selected, 0, Content.cards.Length - 1);
+            float top = r.y + 44;
+
+            // ---- 왼쪽: 항목 목록 (줄마다 작은 그림) ----
+            float listW = Mathf.Round(Mathf.Clamp(width * .28f, 112, 156));   // 12/06 줄 앞 아이콘 자리만큼 넓힘
+            var list = new Rect(r.x + 16, top, listW, r.yMax - 16 - top);
+            listViewport = list;
             const float rowH = 24, gap = 5;
             float listH = Content.cards.Length * (rowH + gap) - gap;
             listScroll = TradeLedgerUI.Scroll(list, listScroll, listH);
             GUI.BeginGroup(new Rect(list.x - 2, list.y - 2, list.width + 4, list.height + 4));
             for (int i = 0; i < Content.cards.Length; i++)
             {
-                var row = new Rect(2, 2 + i * (rowH + gap) - listScroll, listW, rowH);
+                var row = new Rect(2, 2 + i * (rowH + gap) - listScroll, listW - (listH > list.height ? 5 : 0), rowH);
                 if (row.yMax < 0 || row.y > list.height + 4) continue;
                 bool on = i == selected, hover = !on && row.Contains(Event.current.mousePosition);
                 if (on) CuteUI.Box(row, 7, CuteUI.Interact, CuteUI.Ink, 1, 2, CuteUI.InteractLo);
                 else CuteUI.Box(row, 7, hover ? CuteUI.Paper2 : CuteUI.Paper, on ? CuteUI.Ink : CuteUI.Line, 1);
-                string title = TradeLedgerUI.Fit(Content.cards[i].title, listW - 20, false, on);
-                CuteUI.Label(row.x + 10, row.center.y, title, on ? CuteUI.White : CuteUI.Text, false, on);
+                CardIcon(Content.cards[i], row.x + 5, row.y + 4);
+                string title = TradeLedgerUI.Fit(Content.cards[i].title, row.width - 30, false, on);
+                CuteUI.Label(row.x + 25, row.center.y, title, on ? CuteUI.White : CuteUI.Text, false, on);
                 if (CuteUI.Hit(row, GUIContent.none, GUIStyle.none)) Select(i, i == selected ? tab : 0);
             }
             GUI.EndGroup();
 
-            // ---- 오른쪽: 제목 + 탭 + 글 하나 ----
+            // ---- 오른쪽: 그림 띠(제목·물건) + 탭 + 글 하나 ----
             var card = Content.cards[selected];
-            float px = list.xMax + 16, pw = r.xMax - 16 - px, py = r.y + 22;
-            CuteUI.Label(px, py + 8, card.title, CuteUI.Text, false, true);
-            py += 22;
+            float px = list.xMax + 14, pw = r.xMax - 16 - px, py = top;
+            DrawBanner(new Rect(px, py, pw, 70), card);
+            py += 70 + 5;
             // 탭: 비어 있는 탭은 건너뛴다
             string[] bodies = { card.history, card.adaptation, card.travel };
             if (string.IsNullOrEmpty(bodies[tab])) for (int k = 0; k < 3; k++) if (!string.IsNullOrEmpty(bodies[k])) { tab = k; break; }
@@ -178,20 +287,22 @@ namespace PocketCaravan
                 if (CuteUI.Hit(tr, GUIContent.none, GUIStyle.none) && !on) { tab = k; pageScroll = 0f; Sfx.Play("open", .4f); }
                 tx = tr.xMax + 5;
             }
-            py += 26;
+            py += 22;
 
             // 글 상자
             var box = new Rect(px, py, pw, r.yMax - 16 - py);
+            pageViewport = box;
             CuteUI.Box(box, 8, CuteUI.Paper2, CuteUI.Line, 1);
             var inner = new Rect(box.x + 12, box.y + 8, box.width - 24, box.height - 16);
             string body = bodies[tab] ?? "";
-            float textH = CuteUI.WrapWords(0, 0, inner.width, body, CuteUI.Text, false, false);
+            float textW = inner.width - 6;   // 오른쪽 굴림 막대 자리
+            float textH = CuteUI.WrapWords(0, 0, textW, body, CuteUI.Text, false, false);
             bool showSources = tab == 0 && card.sources != null && card.sources.Length > 0;
             float sourcesH = showSources ? 18 + card.sources.Length * 18 : 0;
             pageScroll = TradeLedgerUI.Scroll(inner, pageScroll, textH + sourcesH);
             GUI.BeginGroup(inner);
             float y = -pageScroll;
-            CuteUI.WrapWords(0, y, inner.width, body, CuteUI.Text);
+            CuteUI.WrapWords(0, y, textW, body, CuteUI.Text);
             y += textH;
             if (showSources)
             {

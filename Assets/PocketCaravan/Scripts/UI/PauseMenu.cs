@@ -48,7 +48,7 @@ namespace PocketCaravan
             float w = Mathf.Min(340, UIStyle.VirtualWidth - 16);
             float issueHeight = string.IsNullOrEmpty(issue) ? 0 : CuteUI.WrapHeight(issue, w - 50, true) + 8;
             float shownIssue = Mathf.Min(issueHeight, 60);
-            float h = Mathf.Min(UIStyle.VirtualHeight - 34, 42 + 6 * 30 + 28   /* 11/18 저장 단추 대신 자동 저장 줄 · 은샘: 마지막 단추 아래 여백 +8 */ + shownIssue + (shownIssue > 0 ? 8 : 0));
+            float h = Mathf.Min(UIStyle.VirtualHeight - 34, 42 + 6 * 30 + 36   /* 11/18 저장 단추 대신 자동 저장 줄 · 은샘: 마지막 단추 아래 여백 +8 · 12/06 Sam: 저장 줄 위 여백 +8 */ + shownIssue + (shownIssue > 0 ? 8 : 0));
             var r = lastWindow = new Rect(Mathf.Round((UIStyle.VirtualWidth - w) / 2), Mathf.Round((UIStyle.VirtualHeight - h) / 2 + 8), w, h);
             CuteUI.Dim(); CuteUI.Window(r); CuteUI.TitlePlate(r.center.x, r.y - 11, "게임 메뉴");
             CuteUI.Keycap(r.xMax - 32 - CuteUI.KeycapWidth("Esc") - 3, r.y - 3, "Esc");
@@ -95,6 +95,7 @@ namespace PocketCaravan
                 if (confirmNew) { open = false; UIState.Release(this); GameManager.NewGame(); return; }
                 confirmNew = true;
             }
+            y += 8;   // 12/06 Sam: "처음부터 시작" 단추와 저장 줄이 너무 붙어 보였다
             // 11/18 저장 단추 대신: 저절로 저장된다는 것과 마지막 저장 때
             if (gm != null)
             {

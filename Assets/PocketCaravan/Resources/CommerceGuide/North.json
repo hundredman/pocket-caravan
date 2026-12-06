@@ -12,6 +12,11 @@
           "title": "Wikipedia · Birka",
           "url": "https://en.wikipedia.org/wiki/Birka"
         }
+      ],
+      "items": [
+        "north_stockfish",
+        "north_fur",
+        "north_amber"
       ]
     },
     {
@@ -20,7 +25,11 @@
       "history": "비르카는 8~10세기 스웨덴 멜라렌 호수의 섬에 있던 교역 도시입니다. 동쪽에서 온 은화와 비단 조각이 발굴되었습니다. 북쪽 숲의 모피도 이곳으로 모였습니다.",
       "adaptation": "게임 속 비르카는 북유럽의 수도 역할을 하는 장터입니다. 광장과 여관, 집들의 배치는 창작입니다.",
       "travel": "북유럽의 큰 장터라 여러 마을 물건이 모입니다. 다른 지역에서 가져온 소금과 향신료를 팔아 보세요.",
-      "sources": []
+      "sources": [],
+      "items": [
+        "north_amber",
+        "north_fur"
+      ]
     },
     {
       "id": "north_fish",
@@ -33,6 +42,11 @@
           "title": "Wikipedia · Stockfish",
           "url": "https://en.wikipedia.org/wiki/Stockfish"
         }
+      ],
+      "items": [
+        "north_stockfish",
+        "north_salmon",
+        "north_cod"
       ]
     },
     {
@@ -50,6 +64,11 @@
           "title": "Wikipedia · Baltic amber",
           "url": "https://en.wikipedia.org/wiki/Baltic_amber"
         }
+      ],
+      "items": [
+        "north_fur",
+        "north_amber",
+        "north_furcoat"
       ]
     },
     {
@@ -63,6 +82,10 @@
           "title": "Wikipedia · Reindeer herding",
           "url": "https://en.wikipedia.org/wiki/Reindeer_herding"
         }
+      ],
+      "items": [
+        "north_cheese",
+        "north_dried_meat"
       ]
     },
     {
@@ -76,6 +99,11 @@
           "title": "Wikipedia · Mead",
           "url": "https://en.wikipedia.org/wiki/Mead"
         }
+      ],
+      "items": [
+        "north_mead",
+        "north_honey",
+        "north_herb"
       ]
     }
   ]

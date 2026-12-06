@@ -47,7 +47,9 @@ namespace PocketCaravan.EditorTools
             {
                 var i = Get<ItemData>(file); i.id=id; i.displayName=label; i.weight=2; i.basePrice=price;
                 i.originTown=origin; i.pricePerMap=.15f; i.questItem=false;   // 11/15 은샘: 지역마다 수입이 비슷하게 맵당 비율을 맞춤 (Docs/Feedback.md 기획 변경)
-                var source=Item(iconId); i.icon=source != null ? source.icon : null;
+                // 12/06 송진·말린 생선이 땔감·소금 그림을 빌려 써 장터 목록에서 똑같이 보였다 → 전용 그림(Tools/ArtGen/transit_goods_icons.py)이 있으면 그것을 쓴다
+                var own=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/PocketCaravan/Art/Goryeo/Items/"+id+".png");
+                var source=Item(iconId); i.icon=own != null ? own : source != null ? source.icon : null;
                 if (!db.items.Contains(i)) db.items.Add(i); EditorUtility.SetDirty(i); return i;
             }
             var resin=Good("Item_Resin","transit_resin","송진 꾸러미",8,wood,"firewood");
