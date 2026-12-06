@@ -26,7 +26,7 @@ namespace PocketCaravan
         public VehicleData vehicle;
         /// <summary>11/17 V로 넣어 둔 운반 수단 (넣어 두면 vehicle은 등짐). 12/06부터는 "마지막으로 내린 수단" (옛 빌드가 읽는 저장 칸 호환)</summary>
         public VehicleData stowedVehicle;
-        /// <summary>12/06 Sam "산 탈것을 원하는 대로 골라 쓰게": 산 운반 수단 전부 (등짐 빼고). 새로 사도 예전 것은 남는다. V로 고른다 (VehicleStow)</summary>
+        /// <summary>12/06 Sam "산 탈것을 원하는 대로 골라 쓰게": 산 운반 수단 전부 (등짐 빼고). 새로 사도 예전 것은 남는다. 소지품(I) 창에서 고른다 (VehicleStow)</summary>
         public readonly List<VehicleData> ownedVehicles = new List<VehicleData>();
 
         static bool IsWalk(VehicleData v) => v == null || v.id == "walk";

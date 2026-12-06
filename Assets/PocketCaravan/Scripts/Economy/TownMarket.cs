@@ -976,7 +976,7 @@ namespace PocketCaravan
             p.Own(v);
             p.vehicle = v;
             if (p.stowedVehicle == v) p.stowedVehicle = null;
-            message = $"{v.displayName} 구입 · 남은 돈 {p.money}냥 · 가진 수단은 V로 골라 타요." + (p.money==0?" 일반 배달로 매입 자금을 마련할 수 있습니다.":"");
+            message = $"{v.displayName} 구입 · 남은 돈 {p.money}냥 · 가진 수단은 소지품(I)에서 골라 타요." + (p.money==0?" 일반 배달로 매입 자금을 마련할 수 있습니다.":"");
             Sfx.Play("levelup");
             GameEvents.RaiseVehicleBought(v);
         }

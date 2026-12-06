@@ -74,7 +74,7 @@ namespace PocketCaravan
         public static bool QuestLogPressed() => (K != null && K.qKey.wasPressedThisFrame) || Virtual('q');   // 11/18 은샘: Q 키로도 여정 수첩 (할 일 카드를 눌러도 'q')
         /// <summary>11/16 팀 피드백: Q로 왼쪽 할 일 카드 접기·펴기 (여정 수첩 'q'와 따로)</summary>
         public static bool TaskTogglePressed() => K != null && K.hKey.wasPressedThisFrame;   // 11/18 Q는 여정 수첩으로 돌아가서 할 일 카드 접기는 H
-        public static bool VehicleTogglePressed() => (K != null && K.vKey.wasPressedThisFrame) || Virtual('V');   // 11/17 운반 수단 넣기·꺼내기 → 12/06 고르는 창
+        public static bool VehicleTogglePressed() => (K != null && K.vKey.wasPressedThisFrame) || Virtual('V');   // 11/17 운반 수단 넣기·꺼내기
         public static bool MapPressed() => (K != null && K.mKey.wasPressedThisFrame) || Virtual('m');
         public static bool LedgerPressed() => (K != null && K.lKey.wasPressedThisFrame) || Virtual('l');
         /// <summary>상태창·할 일 펼치기 (5초 뒤 다시 한 줄)</summary>

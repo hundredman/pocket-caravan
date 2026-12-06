@@ -44,9 +44,6 @@ namespace PocketCaravan
             Sfx.Play("open", .4f);
         }
 
-        /// <summary>12/06 처음 골라 둘 줄 (기본 0). Show 바로 뒤에 부른다 (운반 수단 창은 지금 타는 것에 둔다)</summary>
-        public static void Select(int i) { if (inst != null && inst.open && i >= 0 && i < inst.options.Count) inst.sel = i; }
-
         /// <summary>점검용: 지금 보이는 선택지 이름들</summary>
         public static string[] Labels => inst == null ? new string[0] : inst.options.ConvertAll(o => o.label).ToArray();
 
