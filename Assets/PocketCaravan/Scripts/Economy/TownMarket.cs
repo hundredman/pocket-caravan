@@ -232,7 +232,7 @@ namespace PocketCaravan
             bool recover = town.region != null && StandingRecovery.Negative(p.reputation, ReputationPricing.Scope(town), ReputationPricing.Target(town));
             float right = r.xMax - 15;
             right = DrawStallButton(p, right, fy);
-            if (town.facilities.Count > 0 || recover)
+            if (town.facilities.Count > 0 || recover || town.region != null)   // 12/06 전서구는 모든 장터에 있다
             {
                 string fl = recover ? "평판 회복·시설" : "마을 시설";
                 float fw = CuteUI.Width(fl, true) + 18;
