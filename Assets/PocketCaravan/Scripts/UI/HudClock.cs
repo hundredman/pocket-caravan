@@ -164,7 +164,7 @@ namespace PocketCaravan
         }
 
         /// <summary>작은 꺾쇠 (︿ 또는 ﹀): 5칸 너비 3줄</summary>
-        static void Chevron(float cx, float cy, bool up, Color32 c)
+        internal static void Chevron(float cx, float cy, bool up, Color32 c)   // 12/06 할 일 카드 접기 단추도 같은 꺾쇠
         {
             cx = Mathf.Round(cx); cy = Mathf.Round(cy);
             for (int i = 0; i < 3; i++)
