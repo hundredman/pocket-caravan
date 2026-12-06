@@ -81,6 +81,7 @@ namespace PocketCaravan
         public static bool StatusPressed() => (K != null && K.tabKey.wasPressedThisFrame) || Virtual('\t');
         /// <summary>소지품 창 (2026-10-30)</summary>
         public static bool InventoryPressed() => (K != null && K.iKey.wasPressedThisFrame) || Virtual('i');
+        public static bool CollectionPressed() => (K != null && K.kKey.wasPressedThisFrame) || Virtual('k');   // 12/06 Sam: 수집 · 칭호를 오른쪽 위 단추와 K로 (온라인 창 안에만 있어 찾기 어려웠다)
         /// <summary>창 안에서 칸 고르기: 이번 프레임에 누른 방향 (위 = +y)</summary>
         public static Vector2Int MovePressed()
         {
@@ -121,6 +122,7 @@ namespace PocketCaravan
         public static bool LedgerPressed() => Input.GetKeyDown(KeyCode.L) || Virtual('l');
         public static bool StatusPressed() => Input.GetKeyDown(KeyCode.Tab) || Virtual('\t');
         public static bool InventoryPressed() => Input.GetKeyDown(KeyCode.I) || Virtual('i');
+        public static bool CollectionPressed() => Input.GetKeyDown(KeyCode.K) || Virtual('k');
         public static Vector2Int MovePressed()
         {
             int x = (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D) ? 1 : 0) - (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A) ? 1 : 0);

@@ -10,7 +10,7 @@ namespace PocketCaravan
     ///   만국 상인회가 정해진 값에 사 준다(이 창에서 팔기). 개수는 게임 메모(GetMemo "rare:아이디")라 저장 파일에 같이 남는다.
     /// - 칭호: 미니게임 기록 · 수집으로 얻는다. 하나를 골라 달면 온라인 이름표 위에 보인다.
     ///   이름표 표시(tag)는 "guild"(만국 상인회 표시) 뒤에 "__칭호아이디"를 붙여 보낸다 (서버는 그대로 전달만 한다).
-    /// - 창: O(온라인) 창 "수집 · 칭호" 단추 · 채팅 /도감. 왼쪽 희귀품 여덟 칸, 오른쪽 칭호 목록, 위에 보물 소문 한 줄.
+    /// - 창: 오른쪽 위 별 단추 · K (12/06, 접속하지 않아도 열림) · O(온라인) 창 "수집 · 칭호" 단추 · 채팅 /도감. 왼쪽 희귀품 여덟 칸, 오른쪽 칭호 목록, 위에 보물 소문 한 줄.
     /// </summary>
     public class NetCollection : MonoBehaviour
     {
@@ -48,6 +48,7 @@ namespace PocketCaravan
 
         static NetCollection inst;
         bool open, wantOpen;
+        int openedFrame = -1;
         int pickRare = -1;
         float lastCheck;
         Rect lastWindow;
@@ -82,7 +83,7 @@ namespace PocketCaravan
             if (r == null || GM == null) return;
             GM.SetMemo("rare:" + id, Count(id) + 1);
             Sfx.Play("accept");
-            Notify.Event($"희귀품 「{r.name}」을(를) 얻었어요! {why} · 수집함(/도감)", 5f);
+            Notify.Event($"희귀품 「{r.name}」을(를) 얻었어요! {why} · 수집함(K)", 5f);
             GM.SaveNow();
         }
 
@@ -127,9 +128,12 @@ namespace PocketCaravan
             if (wantOpen && !UIState.Blocking && !UIState.JustClosed)
             {
                 wantOpen = false;
-                if (GM != null && UIState.TryOpen(this, Close)) { open = true; pickRare = -1; Sfx.Play("open"); }
+                if (GM != null && UIState.TryOpen(this, Close)) { open = true; openedFrame = Time.frameCount; pickRare = -1; Sfx.Play("open"); }
             }
-            if (open && InputReader.CancelPressed()) { Close(); return; }
+            // 12/06 Sam: 오른쪽 위 단추 · K로 열고 닫는다 (접속하지 않아도 혼자 경매 · 보물 상자 희귀품을 볼 수 있게)
+            bool k = InputReader.CollectionPressed();
+            if (open && (k || InputReader.CancelPressed()) && Time.frameCount != openedFrame) { Close(); return; }
+            if (!open && k && !wantOpen && !UIState.Blocking && !UIState.JustClosed && GM != null && !GM.IsTravelling && !StartScreen.IsOpen) wantOpen = true;
             // 1초마다: 새로 얻은 칭호를 알린다
             if (GM == null || StartScreen.IsOpen || Time.unscaledTime - lastCheck < 1f) return;
             lastCheck = Time.unscaledTime;
@@ -138,7 +142,7 @@ namespace PocketCaravan
                 if (GM.GetMemo("title:got:" + t.id, 0f) >= 1f || !SafeMet(t)) continue;
                 GM.SetMemo("title:got:" + t.id, 1f);
                 if (t.id == "guild") continue;   // 상인회 가입은 그쪽 이야기가 따로 알린다
-                Notify.Event($"칭호 「{t.label}」을(를) 얻었어요! 수집함(/도감)에서 달면 이름표에 보여요", 5f);
+                Notify.Event($"칭호 「{t.label}」을(를) 얻었어요! 수집함(K)에서 달면 이름표에 보여요", 5f);
                 Sfx.Play("accept");
             }
         }

@@ -85,13 +85,13 @@ namespace PocketCaravan
         /// <summary>11/08 소지품(I)·메뉴(Esc)도 단추로 (마우스만으로도 할 수 있게). 11/13 Q(여정 수첩) 단추는 뺐다: 왼쪽 할 일 카드를 누르면 열린다</summary>
         static readonly (CuteUI.Pic pic, char key, string label)[] Buttons =
         {
-            (CuteUI.Pic.Sack, 'i', "I"), (CuteUI.Pic.Compass, 'm', "M"), (CuteUI.Pic.OpenBook, 'l', "L"), (CuteUI.Pic.Menu, '\x1b', "Esc"),
+            (CuteUI.Pic.Sack, 'i', "I"), (CuteUI.Pic.Star5, 'k', "K"), (CuteUI.Pic.Compass, 'm', "M"), (CuteUI.Pic.OpenBook, 'l', "L"), (CuteUI.Pic.Menu, '\x1b', "Esc"),
         };
 
         static readonly (string key, string what)[] Keys =
         {
             ("WASD", "이동"), ("Shift", "달리기"), ("Space", "대화·행동"), ("Tab", "상태·할 일"), ("Q", "수첩"),
-            ("I", "소지품"), ("M", "지도"), ("L", "장부"), ("V", "수단 넣기"), ("Esc", "메뉴"),
+            ("I", "소지품"), ("K", "수집·칭호"), ("M", "지도"), ("L", "장부"), ("V", "수단 넣기"), ("Esc", "메뉴"),
         };
 
         void Update()
