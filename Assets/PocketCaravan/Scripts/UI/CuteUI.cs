@@ -600,6 +600,12 @@ namespace PocketCaravan
 
         /// <summary>창 뒤 화면을 어둡게</summary>
         static int dimFrame = -10; static float dimStart;
+        /// <summary>12/06 가운데 창(Dim을 부르는 창)이 지금 떠 있다. 위 가운데 시계·아래 알림은 창 제목·테두리와 겹치니 그동안 숨긴다</summary>
+        public static bool DimActive => Time.frameCount - dimFrame <= 1;
+        static int coverFrame = -10;
+        /// <summary>12/06 화면을 거의 다 덮는 창(지도)이 떠 있다. 왼쪽 위 상태 카드·오른쪽 위 단추가 창 뒤에 반쯤 잘려 보이지 않게 HUD를 숨긴다</summary>
+        public static bool CoverActive => Time.frameCount - coverFrame <= 1;
+        public static void Cover() => coverFrame = Time.frameCount;
         /// <summary>
         /// 창 뒤 어두운 막. 11/11 윤채: 창이 열릴 때(지난 프레임에 Dim이 없었으면) 0.16초 동안 막이 서서히 깔리고,
         /// 이 OnGUI에서 뒤에 그리는 창은 화면 가운데를 기준으로 96% → 100%로 커지며 나타난다.

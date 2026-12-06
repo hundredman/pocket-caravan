@@ -15,7 +15,7 @@ namespace PocketCaravan
     public static class TaskCard
     {
         public const int Intro = 10, EventTask = 12, Lead = 20, Quest = 22, Delivery = 24;
-        const float X = 6f, Dot = 16f, ArrowW = 9f;   // ArrowW: 오른쪽 '›' 자리 (누를 수 있는 카드라는 표시)
+        const float X = 6f, Dot = 16f, ArrowW = 0f, FoldBtn = 13f;   // 12/06 Sam: 오른쪽 끝 › 는 뺐다 (ArrowW 0). FoldBtn: 오른쪽 위 최소화 동그라미 단추 (H 키 대신)   // ArrowW: 오른쪽 '›' 자리 (누를 수 있는 카드라는 표시)
         /// <summary>11/13 카드 너비는 늘 같다: 위 상태 카드와 같은 오른쪽 끝 (글 길이에 따라 들쭉날쭉하지 않게)</summary>
         static float W => HUD.ColumnRight - X;   // ArrowW: 오른쪽 '›' 자리 (누를 수 있는 카드라는 표시)
 
@@ -43,7 +43,7 @@ namespace PocketCaravan
         static Rect DrawFolded(float top, bool alert, CuteUI.Pic? pic)
         {
             const string label = "할 일";
-            float w = Mathf.Round(8f + Dot + 6f + CuteUI.Width(label, false, true) + 8f + CuteUI.KeycapWidth("H") + 7f);
+            float w = Mathf.Round(8f + Dot + 6f + CuteUI.Width(label, false, true) + 7f + FoldBtn + 6f);
             var r = new Rect(X, Mathf.Round(top), w, 24f);
             lastRect = r; lastFrame = Time.frameCount;
             ScreenZones.Mark("task.card", r);
@@ -60,9 +60,9 @@ namespace PocketCaravan
                 CuteUI.Icon(pc, r.x + 8f + (Dot - ps.x) / 2f, dy + (Dot - ps.y) / 2f, 1, CuteUI.White);
             }
             float x = CuteUI.Label(r.x + 8f + Dot + 6f, r.center.y, label, CuteUI.Text, false, true) + 8f;
-            CuteUI.Keycap(x, r.center.y - 6.5f, "H", true);   // 11/18 접기 키 Q → H (Q는 여정 수첩)
+            bool pressed = FoldButton(x - 1f, r.center.y - FoldBtn / 2f, false, hover) && !UIState.Blocking;   // 12/06 Sam: H 키 대신 동그라미 단추 (+ = 다시 펴기). 접힌 카드는 어디를 눌러도 편다
             GUI.color = old;
-            if (!UIState.Blocking && CuteUI.Hit(r, GUIContent.none, GUIStyle.none)) { Hidden = false; Sfx.Play("move", .6f); }
+            if (pressed || (!UIState.Blocking && CuteUI.Hit(r, GUIContent.none, GUIStyle.none))) { Hidden = false; Sfx.Play("move", .6f); }
             return r;
         }
 
@@ -178,6 +178,8 @@ namespace PocketCaravan
             float kickW = !string.IsNullOrEmpty(kicker) ? CuteUI.Width(kicker, true) + (stepText != null ? 4f + CuteUI.Width(stepText, true, true) + 5f + barW : 0f) : 0f;
             float keyW = key != null ? CuteUI.KeycapWidth(key) + 4f : 0f;
             float chipW = chip != null ? Mathf.Round(CuteUI.Width(chip, true, true) + 10f) : 0f;
+            // 12/06 Sam: 접기는 H 키 대신 카드 오른쪽 위 동그라미 최소화 단추(—)로. 카드 본문을 누르면 여정 수첩은 그대로. 접어도 늘 보이는 조작 배우기 단계에는 두지 않는다
+            bool foldable = order >= 0 && stepAll == 0;
             float mainW = order >= 0 ? keyW + CuteUI.Width(mainText, false, true) : 0f;
             string goalText = hasGoal ? (goalDest ?? "") + (goal.sub != null ? (goalDest != null ? " · " : "") + goal.sub : "") : null;
             float goalW = hasGoal ? 10f + CuteUI.Width(goalText, true) + (goal.cells != null ? 6f + CuteUI.Width(goal.cells, true, true) + 10f : 0f) : 0f;
@@ -185,7 +187,7 @@ namespace PocketCaravan
 
             float mainH = order < 0 ? 0f : oneLine ? 15f : Mathf.Min(Mathf.Ceil(CuteUI.WrapHeight(mainText, inner + 1f)), 30f);
             float h = 6f;
-            if (kickW > 0 || chipW > 0) h += 11f;
+            if (kickW > 0 || chipW > 0 || foldable) h += 11f;
             h += mainH;
             if (hasGoal) h += 14f; else if (whereW > 0) h += 12f;
 
@@ -228,7 +230,7 @@ namespace PocketCaravan
             // 왼쪽 동그라미
             if (order >= 0)
             {
-                float dy = r.y + 5f + ((kickW > 0 || chipW > 0) ? 11f : 0f) + Mathf.Max(0f, (Mathf.Min(mainH, 15f) - Dot) / 2f);
+                float dy = r.y + 5f + ((kickW > 0 || chipW > 0 || foldable) ? 11f : 0f) + Mathf.Max(0f, (Mathf.Min(mainH, 15f) - Dot) / 2f);
                 if (main.alert) CuteUI.Medallion(r.x + 7f, dy - 1f, (int)Dot + 2, CuteUI.Alert);
                 else
                 {
@@ -237,7 +239,7 @@ namespace PocketCaravan
                     CuteUI.Icon(pic, r.x + 8f + (Dot - ps.x) / 2f, dy + (Dot - ps.y) / 2f, 1, CuteUI.White);
                 }
             }
-            if (kickW > 0 || chipW > 0)
+            if (kickW > 0 || chipW > 0 || foldable)
             {
                 if (kickW > 0)
                 {
@@ -251,7 +253,7 @@ namespace PocketCaravan
                 }
                 if (chipW > 0)
                 {
-                    var c = new Rect(r.xMax - 7f - ArrowW - chipW, y, chipW, 12f);
+                    var c = new Rect(r.xMax - 7f - ArrowW - chipW - (foldable ? FoldBtn + 4f : 0f), y, chipW, 12f);
                     CuteUI.Box(c, 5, CuteUI.Paper2, CuteUI.Line, 1);
                     CuteUI.LabelCenter(c.center.x, c.center.y, chip, CuteUI.Text, true, true);
                 }
@@ -301,13 +303,31 @@ namespace PocketCaravan
                 y += 2f;
                 CuteUI.Label(r.x + 10f, y + 6f, "카드를 누르면 여정 수첩", CuteUI.Sub, true);
             }
-            // 오른쪽 '›': 누를 수 있는 카드라는 표시 (시연 피드백 "길 안내가 버튼인지 몰랐다")
-            float arrowY = r.y + Mathf.Min(r.height, 44f) / 2f;
-            CuteUI.Label(r.xMax - 6f - CuteUI.Width("›", false, true), arrowY, "›", hover ? CuteUI.Interact : CuteUI.Sub, false, true);
+            // 12/06 Sam: 오른쪽 '›' 는 뺐다 (오른쪽 위 접기 단추와 헷갈린다). 누를 수 있다는 건 마우스를 올리면 테가 밝아지는 것으로
             GUI.color = old;
 
+            if (foldable)
+            {
+                // 접기 단추: 오른쪽 위 동그라미 (—). Tab으로 펼친 동안 접어 두었으면 + (다시 펴기)로 보인다
+                var fr = new Rect(r.xMax - 5f - FoldBtn, r.y + 4f, FoldBtn, FoldBtn);
+                bool fh = !UIState.Blocking && fr.Contains(Event.current.mousePosition);
+                ScreenZones.MarkSpot("task.fold", fr);
+                if (FoldButton(fr.x, fr.y, !Hidden, fh) && !UIState.Blocking) { Hidden = !Hidden; Sfx.Play("move", .6f); return r; }
+            }
             if (!UIState.Blocking && CuteUI.Hit(r, GUIContent.none, GUIStyle.none)) InputReader.Press('q');
             return r;
+        }
+
+        /// <summary>12/06 최소화 단추: 작은 동그라미 안에 — (접기) 또는 + (펴기). 눌리면 true</summary>
+        static bool FoldButton(float x, float y, bool minus, bool hover)
+        {
+            x = Mathf.Round(x); y = Mathf.Round(y);
+            int d = (int)FoldBtn;
+            CuteUI.Circle(x, y, d, hover ? CuteUI.Interact : CuteUI.Paper2, hover ? CuteUI.InteractLo : CuteUI.Ink, 1);   // 12/06 Sam: 잘 안 보여서 칭호 단추처럼 진한 테
+            var c = hover ? CuteUI.White : CuteUI.Text;
+            CuteUI.Fill(new Rect(x + 4f, y + 6f, d - 8f, 1f), c);
+            if (!minus) CuteUI.Fill(new Rect(x + 6f, y + 4f, 1f, d - 8f), c);
+            return CuteUI.Hit(new Rect(x, y, d, d), GUIContent.none, GUIStyle.none);
         }
 
         static string Fit(string s, float w, bool small = true, bool bold = false)

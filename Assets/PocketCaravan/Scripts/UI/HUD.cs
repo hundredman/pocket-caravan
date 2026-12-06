@@ -46,16 +46,21 @@ namespace PocketCaravan
         static float KeyStripHeight() => !Expanded || MapRoot.Current == null ? 0f : KeySplit() < Keys.Length ? 45f : 24f;
 
         /// <summary>조작 안내를 한 줄에 몇 개까지 놓는지 (화면보다 길면 나머지는 둘째 줄)</summary>
+        /// 12/06 Sam 점검: 한 줄을 넘으면 넘친 한두 개만 둘째 줄로 떨어져 어색했다 ("Esc 메뉴"만 혼자) → 두 줄 너비를 고르게 나눈다
         static int KeySplit()
         {
-            float maxW = UIStyle.VirtualWidth - 20, rowW = 0;
+            float maxW = UIStyle.VirtualWidth - 20, total = 0;
+            for (int i = 0; i < Keys.Length; i++) total += KeyW(i);
+            if (total <= maxW) return Keys.Length;
+            float rowW = 0;
             for (int i = 0; i < Keys.Length; i++)
             {
-                rowW += CuteUI.KeycapWidth(Keys[i].key) + 3 + CuteUI.Width(Keys[i].what, true) + 8;
-                if (rowW > maxW) return i;
+                rowW += KeyW(i);
+                if (rowW >= total / 2f || rowW > maxW) return rowW > maxW ? i : i + 1;
             }
             return Keys.Length;
         }
+        static float KeyW(int i) => CuteUI.KeycapWidth(Keys[i].key) + 3 + CuteUI.Width(Keys[i].what, true) + 8;
 
         static readonly System.Collections.Generic.Dictionary<int, (int frame, float h)> lines = new System.Collections.Generic.Dictionary<int, (int frame, float h)>();
 
@@ -108,6 +113,7 @@ namespace PocketCaravan
             var gm = GameManager.I;
             if (gm == null || MapRoot.Current == null) return;
             if (UIState.PhotoMode) return;   // 11/11 은샘: 기념 사진 찍는 동안 상태 카드·단추·아래 목표 줄을 감춘다
+            if (CuteUI.CoverActive) return;   // 12/06 지도처럼 화면을 거의 덮는 창 뒤에서 반쯤 잘려 보이지 않게
             UIStyle.Begin();
             GUI.depth = -2;   // 11/13 머리 위 이름표·놀거리 표(깊이 0 이상)보다 앞에 (왼쪽 위 카드 위로 이름표가 겹쳐 보였다)
 

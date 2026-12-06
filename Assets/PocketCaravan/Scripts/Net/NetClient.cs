@@ -618,6 +618,7 @@ namespace PocketCaravan
         {
             // 11/08 혼자 할 때도 '혼자 하기' 알약을 띄워, 눌러서 온라인 창을 열 수 있게 (예전엔 O 키로만)
             if (StartScreen.IsOpen || MapRoot.Current == null || GameManager.I == null) return;
+            if (CuteUI.CoverActive) return;   // 12/06 지도 창 제목 뒤로 알약이 반쯤 보이던 것
             UIStyle.Begin();
             DrawStatus();
         }

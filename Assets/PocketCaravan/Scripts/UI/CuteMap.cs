@@ -40,6 +40,7 @@ namespace PocketCaravan
         {
             var result = new Result();
             MapTownCard.BeginFrame();
+            CuteUI.Cover();   // 12/06 지도 창이 HUD를 반쯤 덮어 잘려 보였다 → 지도가 떠 있는 동안 HUD를 숨긴다
             CuteUI.Dim();
             float vw = UIStyle.VirtualWidth, vh = UIStyle.VirtualHeight;
             float w = Mathf.Min(620, vw - 16), h = Mathf.Min(344, vh - 26);
