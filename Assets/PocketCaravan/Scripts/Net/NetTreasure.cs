@@ -7,7 +7,7 @@ namespace PocketCaravan
     /// <summary>
     /// 보물 상자 찾기 (2026-11-18 윤채, 미니게임 기획 "평소 안 가던 맵까지 돌아다니게").
     /// 어느 맵 어딘가에 상자가 숨겨지고 소문이 돈다: 처음엔 지역만 → 5분 뒤 맵 이름 → 그 맵에 들어가면 화면 위에 "차가워요 · 따뜻해요 · 뜨거워요".
-    /// 여섯 칸 안으로 가까이 가면 상자가 보이고, Space로 열면 희귀품(NetCollection). 세 번 찾으면 칭호 「보물 사냥꾼」.
+    /// 여섯 칸 안으로 가까이 가면 상자가 보이고, Space로 열면 희귀품(NetCollection, 혼자일 때는 네 번에 한 번)과 동전. 세 번 찾으면 칭호 「보물 사냥꾼」.
     /// - 온라인(서버 13단계 "games"): 서버가 숨기고(tid · idx · seed) 먼저 연 한 사람만 가진다 (trs · trsFind · trsWon · trsLate).
     ///   찾고 나서 15분 뒤 다음 상자, 40분 동안 아무도 못 찾으면 치운다.
     /// - 혼자(접속 안 함 · 예전 서버): 게임 하루에 하나. 맵 이름까지 바로 알려 준다.
@@ -16,6 +16,7 @@ namespace PocketCaravan
     public class NetTreasure : MonoBehaviour
     {
         const float MapHintAfter = 300f, ShowWithin = 6f;
+        const float SoloRareChance = .25f;
 
         [Serializable] class TrsOut { public string t = "trs"; }
         [Serializable] class FindOut { public string t = "trsFind"; public long tid; }
@@ -227,11 +228,17 @@ namespace PocketCaravan
             claimed = true;
             RemoveChest();
             NetCollection.AddStat(NetCollection.StatTreasure);
-            var r = NetCollection.RandomRare();
-            NetCollection.Give(r.id, "보물 상자에서 찾았어요");
-            int coins = UnityEngine.Random.Range(4, 9) * 10;
+            // 12/06 놀이 보상 조정: 혼자 놀 때는 게임 하루(현실 6분)마다 상자가 나와 희귀품(상인회가 320~400냥에 사 줌)이 하루 440냥쯤 됐다.
+            // 혼자일 때 희귀품은 네 번에 한 번, 나머지는 동전만. 온라인 상자(서버가 숨기고 먼저 연 한 사람만)는 늘 희귀품.
+            bool rare = online || dev || UnityEngine.Random.value < SoloRareChance;
+            if (rare)
+            {
+                var r = NetCollection.RandomRare();
+                NetCollection.Give(r.id, "보물 상자에서 찾았어요");
+            }
+            int coins = (rare ? UnityEngine.Random.Range(1, 4) : UnityEngine.Random.Range(3, 6)) * 10;   // 희귀품과 함께면 10~30냥, 동전만이면 30~50냥 (전에는 늘 40~80냥)
             if (GM != null) GM.Player.money += coins;
-            Notify.Show($"상자 바닥에 {coins}냥도 있었어요", 3f);
+            Notify.Show(rare ? $"상자 바닥에 {coins}냥도 있었어요" : $"상자에 동전 {coins}냥이 들어 있었어요", 3f);
         }
 
         void Update()

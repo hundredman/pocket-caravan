@@ -5,7 +5,7 @@ namespace PocketCaravan
     /// <summary>
     /// 무라노 미니게임: 유리 불기 (2026-10-26, 제안). 가마 앞 작업대에서 Space.
     /// 재료값 10냥. 세 번 불기: 움직이는 열 바늘이 금빛 칸에 들어왔을 때 Space (칸은 점점 좁아진다).
-    /// 맞힌 수에 따라 유리그릇(venice_glass)을 받는다: 3번 = 2개 + 상금 30냥, 2번 = 2개, 1번 = 1개, 0번 = 깨짐.
+    /// 맞힌 수에 따라 유리그릇(venice_glass)을 받는다: 3번·2번 = 2개 (12/06 3번 상금 30냥은 뺌), 1번 = 1개, 0번 = 깨짐.
     /// 하루 한 번(VeniceSave "glass"). 게임 중에는 UIState.Blocking으로 이동·시간을 멈춘다.
     /// </summary>
     public class VeniceGlassSpot : Interactable
@@ -27,7 +27,7 @@ namespace PocketCaravan
                 DialogueUI.Show("공방 조수", "오늘 가마 불은 다 썼어요.\n내일 다시 와서 불어 봐요.");
                 return;
             }
-            DialogueUI.Show("공방 조수", "유리를 불어 볼래요? 재료값은 10냥.\n바늘이 금빛 칸에 들어올 때 Space!\n세 번 다 맞히면 상금도 줘요.",
+            DialogueUI.Show("공방 조수", "유리를 불어 볼래요? 재료값은 10냥.\n바늘이 금빛 칸에 들어올 때 Space!\n두 번 이상 맞히면 유리그릇 두 개를 가져가요.",
                 new DialogueUI.Choice("불어 보기 (10냥)", () =>
                 {
                     if (gm.Player.money < 10) { DialogueUI.Show("공방 조수", "재료값이 모자라요."); return; }
@@ -87,8 +87,8 @@ namespace PocketCaravan
             VeniceSave.MarkToday("glass");
             int count = hits >= 2 ? 2 : hits;
             string got = VeniceUtil.Give("venice_glass", count);
-            if (hits == 3) { gm.Player.money += 30; Sfx.Play("gold"); }
-            message = hits == 3 ? "완벽한 유리! 상금 30냥. " + got
+            if (hits == 3) Sfx.Play("gold");   // 12/06 상금 30냥은 뺌 (유리 2개 + 30냥이 하루 68냥으로 교역보다 훨씬 컸다)
+            message = hits == 3 ? "완벽한 유리! " + got
                     : hits > 0 ? $"{hits}번 맞혔다. " + got
                     : "유리가 금이 가 버렸다… 내일 다시.";
             resultUntil = Time.unscaledTime + 2.2f;
