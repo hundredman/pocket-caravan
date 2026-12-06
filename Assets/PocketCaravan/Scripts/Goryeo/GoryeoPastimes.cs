@@ -110,6 +110,8 @@ namespace PocketCaravan
 
             /// <summary>배경 그림 (12/06 베네치아 놀이도 이 무대를 같이 쓴다)</summary>
             protected virtual Sprite BgSprite(string bg) => Art("Pastimes/" + bg);
+            /// <summary>왼쪽 위에 보이는 조작 키 (12/06 방향키로 하는 놀이도 있어서)</summary>
+            protected virtual string KeyHint => "Space";
             protected void Fresh() { bits.Clear(); shake = cheer = 0f; grade = 0; lastDraw = Time.unscaledTime; }
             protected void Shake(float amount = 1f) { shake = Mathf.Max(shake, amount); }
             protected void Cheer(float seconds = .7f) { cheer = Mathf.Max(cheer, seconds); }
@@ -194,7 +196,7 @@ namespace PocketCaravan
                         Put(Art("Pastimes/" + (i < grade ? "star_on" : "star_off")), W / 2f + (i - 1) * 30f, 18f + 11f * pop, 2f, false, pop, pop);
                     }
                 }
-                CuteUI.Keycap(4, 4, "Space");
+                if (!string.IsNullOrEmpty(KeyHint)) CuteUI.Keycap(4, 4, KeyHint);
             }
             protected void Finale(float x, float y)
             {
@@ -583,6 +585,7 @@ namespace PocketCaravan
             new Place { map = "Gaegyeong", game = typeof(Tuho), at = new Vector2Int(31, 22) },
             new Place { map = "Naru", game = typeof(RiceCake), at = new Vector2Int(17, 53) },
             new Place { map = "Dakmok", game = typeof(Jegi), at = new Vector2Int(4, 20) },
+            new Place { map = "goryeo_songak", game = typeof(Swing), at = new Vector2Int(20, 20) },   // 12/06 단오 그네 (자리는 화면 보고 다시 고름)
         };
 
         /// <summary>그 맵 장터에서 오른쪽 아래로 몇 칸 떨어진, 걸을 수 있고 비어 있는 칸 (장터가 없으면 길 가운데)</summary>
@@ -663,6 +666,7 @@ namespace PocketCaravan
             ActivityHints.Rules[typeof(Tuho)] = _ => ("투호", DoneToday("tuho"));
             ActivityHints.Rules[typeof(RiceCake)] = _ => ("떡메치기", DoneToday("tteok"));
             ActivityHints.Rules[typeof(Jegi)] = _ => ("제기차기", DoneToday("jegi"));
+            ActivityHints.Rules[typeof(Swing)] = _ => ("단오 그네", DoneToday("swing"));
             if (UnityEngine.Object.FindFirstObjectByType<Runner>() != null) return;
             var go = new GameObject("GoryeoPastimes");
             UnityEngine.Object.DontDestroyOnLoad(go);

@@ -66,13 +66,14 @@ namespace PocketCaravan
             public override string Hint => "←와 →를 번갈아 눌러 밀어붙여요. 상대가 몸을 낮추면 손을 멈춰요. 세 사람을 운하에 빠뜨리면 이겨요.";
             public override string MapPerson => "People/boatwright_d0";
             protected override string Greeter => "다리 위 조선공";
+            protected override string KeyHint => "← →";
             protected override string Greeting => "니콜로티 어부들이 또 다리를 막았어요.\n우리 편으로 한판 밀어 볼래요? 주먹은 안 써요. 물에 빠뜨리면 이겨요.";
 
             const int Rounds = 3;
             static readonly string[] Foes = { "fisher", "sailor", "porter" };
             static readonly string[] FoeNames = { "니콜로티 어부", "니콜로티 뱃사람", "니콜로티 짐꾼" };
-            static readonly float[] FoeForce = { .16f, .22f, .28f };    // 상대가 미는 힘 (초당)
-            const float Push = .052f, RoundTime = 14f;
+            static readonly float[] FoeForce = { .3f, .38f, .46f };    // 상대가 미는 힘 (초당)
+            const float Push = .045f, RoundTime = 15f;
             enum Mode { Push, Crouch, Dodge, Open, Fall }
             Mode mode; float modeT, p, roundT, stumble, fallT, pushAnim; int round, wins, last; bool meFell, roundOver;
             float autoNext;
@@ -159,15 +160,14 @@ namespace PocketCaravan
                 bool falling = mode == Mode.Fall && roundOver;
                 // 나와 상대
                 float meX = Contact - 15f - stumble * 6f, foeX = Contact + 15f;
-                float crouch = mode == Mode.Crouch ? 3f : mode == Mode.Dodge ? 2f : 0f;
+                float crouch = mode == Mode.Crouch ? 5f : mode == Mode.Dodge ? 3f : 0f;   // 몸을 낮춘다 (그다음에 옆으로 비킨다)
                 string foe = Foes[Mathf.Min(round, Rounds - 1)];
                 bool step = pushAnim > .5f || (mode == Mode.Push && G.Blink(0) && Playing && !finished);
-                if (falling && !meFell) DrawFall(foe + "_l0", foeX + 10f, deck, true); else if (!finished) { G.Shadow(foeX, deck - 2, 22); Pic($"People/{foe}_l{(step ? 1 : 0)}", foeX + (mode == Mode.Dodge ? 8f : 0f), deck + crouch); }
+                if (falling && !meFell) DrawFall(foe + "_l0", foeX + 10f, deck, true); else if (!finished) { G.Shadow(foeX, deck - 2, 22); Pic($"People/{foe}_l{(step ? 1 : 0)}", foeX + (mode == Mode.Dodge ? 10f : mode == Mode.Crouch ? 3f : 0f), deck + crouch); }
                 if (falling && meFell) DrawFallMe(meX - 10f, deck); else Me(meX, deck, step);
                 // 앞쪽 운하의 곤돌라 두 척과 구경꾼
                 Boat(70f, 0, false); Boat(W - 70f, 2, true);
                 Overlay();
-                if (Playing && !finished) CuteUI.Keycap(W - 60, 4, "← →");
             }
             static readonly string[] Fans = { "People/lady_d0", "People/merchant_d0", "People/child_d0", "People/gondolier_d0" };
             void Boat(float x, int i, bool flip)
@@ -176,9 +176,9 @@ namespace PocketCaravan
                 for (int k = 0; k < 2; k++)
                 {
                     float hop = Cheering && G.Blink(i + k) ? 4f : 0f;
-                    Upper(Fans[i + k], x - 20 + k * 34, H - 14 + bob - hop, .62f, flip);
+                    Upper(Fans[i + k], x - 16 + k * 30, H - 16 + bob - hop, .6f, flip);
                 }
-                Pic("boat", x, H + 4 + bob, flip);
+                Pic("boat", x, H - 2 + bob, flip);
             }
             /// <summary>상대가 다리 앞쪽으로 넘어져 물에 빠진다 (넘어짐 → 물보라 → 머리만 내밀고 투덜)</summary>
             void DrawFall(string sprite, float x, float deck, bool flip)
@@ -210,6 +210,7 @@ namespace PocketCaravan
             public override string Hint => "←→로 겨누고 Space로 쏴요. 깃발이 펄럭이는 쪽으로 바람이 화살을 밀어요. 다섯 발로 점수를 모아요.";
             public override string MapPerson => "People/guard_d0";
             protected override string Greeter => "과녁터 경비";
+            protected override string KeyHint => "←→ 겨누기 · Space";
             protected override string Greeting => "리도 과녁터처럼 여기서도 쏘기 연습을 해요.\n다섯 발 쏴 볼래요? 깃발을 잘 봐요. 바람이 화살을 밀어요.";
 
             const int Bolts = 5;
@@ -307,7 +308,6 @@ namespace PocketCaravan
                 G.Put(back, me.x, me.y, 2f, false);
                 Pic("crossbow", me.x + 6f, me.y - 30f);
                 Overlay();
-                if (Playing && !finished) CuteUI.Keycap(W - 60, 4, "← →");
             }
         }
 
@@ -317,7 +317,7 @@ namespace PocketCaravan
         // at = 맵에서 화면을 보고 고른 칸. 막혀 있으면 근처 빈 칸을 찾는다.
         static readonly Place[] Places =
         {
-            new Place { map = "venice_rialto", game = typeof(BridgePush), at = new Vector2Int(30, 40) },
+            new Place { map = "venice_rialto", game = typeof(BridgePush), at = new Vector2Int(42, 35) },
             new Place { map = "venice_santerasmo", game = typeof(Crossbow), at = new Vector2Int(30, 30) },
         };
         static bool Free(MapRoot mr, Vector3Int c) => mr.IsWalkable(c) && Interactable.At(c) == null;

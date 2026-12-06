@@ -121,7 +121,19 @@ def bg_bridge():
 
 
 def boat():
-    return atlas("gondola")
+    """옆에서 본 곤돌라 (검은 몸통, 위로 휜 양끝, 이물의 쇠 장식). 60x14"""
+    im = Image.new("RGBA", (60, 14))
+    d = ImageDraw.Draw(im)
+    black, hi, gold = (40, 36, 44, 255), (86, 80, 96, 255), (226, 186, 96, 255)
+    d.polygon([(4, 6), (10, 9), (50, 9), (56, 6), (55, 10), (48, 13), (12, 13), (5, 10)], fill=black)
+    d.line([(10, 9), (50, 9)], fill=hi)
+    d.polygon([(52, 7), (57, 1), (59, 1), (58, 3), (56, 8)], fill=black)          # 이물 (위로 휨)
+    d.rectangle([57, 0, 59, 4], fill=(214, 214, 222, 255))                         # 쇠 장식
+    d.point((59, 2), fill=(150, 150, 160, 255))
+    d.polygon([(7, 7), (2, 3), (1, 4), (4, 9)], fill=black)                        # 고물
+    d.rectangle([20, 7, 40, 8], fill=(150, 40, 48, 255))                            # 붉은 방석
+    d.point((30, 7), fill=gold)
+    return im
 
 
 def splash(k):
