@@ -90,8 +90,8 @@ namespace PocketCaravan
 
         static readonly (string key, string what)[] Keys =
         {
-            ("WASD", "이동"), ("Shift", "달리기"), ("Space", "대화·행동"), ("Tab", "상태·할 일"), ("Q", "수첩"),
-            ("I", "소지품"), ("M", "지도"), ("L", "장부"), ("V", "수단 넣기"), ("Esc", "메뉴"),
+            // 12/06 Sam "밑의 메뉴 설명이 너무 길다": 오른쪽 위 단추에 키가 이미 적힌 것(I·K·M·L·Esc)은 빼고, 말도 짧게
+            ("WASD", "이동"), ("Shift", "달리기"), ("Space", "대화·행동"), ("Tab", "상태"), ("Q", "수첩"), ("V", "수단 넣기"),
         };
 
         void Update()
@@ -234,7 +234,7 @@ namespace PocketCaravan
                 repTitle = "평판 · " + map.region.displayName;
                 repText = ReputationState.ProgressText(p.reputation.Get(ReputationScope.Civilization, map.region.id));
             }
-            else { repTitle = "마을별 평판"; repText = "지도에서 확인"; }
+            else { repTitle = "마을별 평판"; repText = "수첩(Q) 평판 칸에서 확인"; }   // 12/06 지도에는 평판이 없었다
 
             const float w = ColumnRight - 22f;   // 11/13 210 → 192 (아래 할 일 카드와 같은 오른쪽 끝)
             float x = 22, y = 5, inner = w - 20;

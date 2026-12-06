@@ -33,7 +33,7 @@ namespace PocketCaravan
                 if (mv.y != 0) scroll.y = Mathf.Max(0f, scroll.y - mv.y * 40f);
             }
         }
-        static readonly string[] LogTabs = { "의뢰", "성장", "마을 시설", "주변 거래처" };   // 11/19 은샘: 마을 시설을 따로
+        static readonly string[] LogTabs = { "의뢰", "성장", "마을 시설", "주변 거래처", "평판" };   // 12/06 Sam: 평판 칸 (ReputationBook)   // 11/19 은샘: 마을 시설을 따로
         void CloseLog() { logOpen = false; JournalOpen = false; UIState.Release(this); }
         /// <summary>11/18 여정 수첩이 열려 있다 (튜토리얼: 열고 → 목록 보고 → 닫으면 끝)</summary>
         public static bool JournalOpen { get; private set; }
@@ -149,7 +149,7 @@ namespace PocketCaravan
         // 의뢰 = 할 일·보상을 한눈에, 비면 다음에 할 만한 일. 성장 = 운반 수단·다음 신용까지 막대와 열리는 것. 마을 시설 = 시설 목록(11/19 따로). 거래처 = 거리·특산품·시세 기록.
         float logContentH;
         static Vector2 logOrigin;   // 수첩 목록 칸 왼쪽 위 (그룹 안 자리 → 화면 자리)
-        static readonly CuteUI.Pic[] LogPics = { CuteUI.Pic.Scroll, CuteUI.Pic.Star4, CuteUI.Pic.Compass, CuteUI.Pic.Pin };
+        static readonly CuteUI.Pic[] LogPics = { CuteUI.Pic.Scroll, CuteUI.Pic.Star4, CuteUI.Pic.Compass, CuteUI.Pic.Pin, CuteUI.Pic.Star5 };
 
         void DrawLog(QuestManager qm)
         {
@@ -178,7 +178,7 @@ namespace PocketCaravan
             GUI.BeginGroup(area);
             logOrigin = area.position;
             float cw = area.width - (logContentH > area.height ? 7 : 0);
-            float end = logTab == 0 ? DrawQuests(qm, gm, -scroll.y, cw, area.height) : logTab == 1 ? DrawGrowth(gm, -scroll.y, cw) : logTab == 2 ? DrawFacilities(gm, -scroll.y, cw) : DrawTowns(gm, -scroll.y, cw);
+            float end = logTab == 0 ? DrawQuests(qm, gm, -scroll.y, cw, area.height) : logTab == 1 ? DrawGrowth(gm, -scroll.y, cw) : logTab == 2 ? DrawFacilities(gm, -scroll.y, cw) : logTab == 3 ? DrawTowns(gm, -scroll.y, cw) : ReputationBook.Draw(gm, -scroll.y, cw);
             logContentH = end + scroll.y;
             GUI.EndGroup();
         }

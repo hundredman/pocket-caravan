@@ -174,7 +174,9 @@ namespace PocketCaravan
                 if (f.kind == FacilityKind.RouteInformation && !string.IsNullOrEmpty(detail)) y = DrawRouteInfo(y, cw);
                 if (f == warehouse) y = DrawWarehouse(gm, p, y, cw);
             }
+            y = DrawNotable(gm, p, y, cw);
             y = DrawPigeon(gm, p, y, cw);
+            y = DrawEscort(gm, p, y, cw);
             contentH = y + scroll.y;
             GUI.EndGroup();
 
@@ -274,6 +276,75 @@ namespace PocketCaravan
                 ry += 22;
             }
             return y + bh + 4;
+        }
+
+        /// <summary>12/06 시설 창 카드 한 장 (그림 · 이름 · 값 · 한 줄 설명 · 단추). 단추를 누르면 true</summary>
+        static bool Card(float y, float w, CuteUI.Pic pic, string title, int price, string effect, string button, bool enabled, bool highlight = false)
+        {
+            CuteUI.Box(new Rect(0, y, w, 40), 7, highlight ? CuteUI.Paper : CuteUI.Paper2, highlight ? CuteUI.Interact : CuteUI.Line, highlight ? 2 : 1);
+            CuteUI.Circle(6, y + 6, 28, CuteUI.Paper, CuteUI.Line);
+            var ps = CuteUI.PicSize(pic);
+            CuteUI.Icon(pic, 20 - ps.x / 2f, y + 20 - ps.y / 2f);
+            float bw = Mathf.Max(52, Mathf.Round(CuteUI.Width(button, true) + 14));
+            var b = new Rect(w - 7 - bw, y + 10, bw, 20);
+            bool hit = false;
+            if (enabled) hit = CuteUI.Button(b, button);
+            else
+            {
+                CuteUI.Box(b, 8, CuteUI.ZeroSoft, CuteUI.KeyLine);
+                CuteUI.LabelCenter(b.center.x, b.center.y, button, CuteUI.Sub, true);
+            }
+            CuteUI.Label(42, y + 13, title, CuteUI.Text, false, true);
+            float ex = 42;
+            if (price > 0)
+            {
+                CuteUI.Icon(CuteUI.Pic.Coin7, ex, y + 24);
+                ex = CuteUI.Label(ex + 10, y + 28, price + "냥", CuteUI.Text, true, true) + 6;
+            }
+            CuteUI.Label(ex, y + 28, TradeLedgerUI.Fit(effect, b.x - 8 - ex, true, false), CuteUI.Sub, true);
+            return hit;
+        }
+
+        // 12/06 유력자 부탁 (NotableRequest): 먼 문명 비싼 물건을 바치면 평판 +500. 5일에 하나
+        float DrawNotable(GameManager gm, PlayerState p, float y, float w)
+        {
+            var ask = NotableRequest.For(town);
+            if (ask.item == null) return y;
+            int days = Mathf.Max(1, Mathf.CeilToInt(ask.hoursLeft / 24f));
+            int have = p.cargo.Count(ask.item);
+            string civ = OriginPerks.ItemCivName(ask.item);
+            string effect = ask.done ? $"고마워했어요. 다음 부탁은 {days}일 뒤"
+                : $"{civ} {ask.item.displayName} {ask.count}개를 구해요 (짐에 {have}개) · 평판 +{NotableRequest.Points} · {days}일 남음";
+            bool ready = !ask.done && have >= ask.count;
+            if (Card(y, w, CuteUI.Pic.Star5, $"{town.displayName} {ask.who}의 부탁", 0, effect, ask.done ? "들어 드림" : "바치기", ready, ready))
+            {
+                if (!InRange()) message = "장터 가까이에서 이용하세요.";
+                else
+                {
+                    string err = NotableRequest.Give(town);
+                    message = err ?? $"{ask.who}께 {ask.item.displayName} {ask.count}개를 바쳤다. 평판이 크게 올랐다! (+{NotableRequest.Points})";
+                    if (err != null) Sfx.Play("deny", .55f);
+                }
+            }
+            if (!ask.done && !ready && CuteUI.Hit(new Rect(w - 59, y + 10, 52, 20), GUIContent.none, GUIStyle.none))
+            { message = $"{ask.item.displayName}{(string.IsNullOrEmpty(civ) ? "" : $"({civ} 특산)")} {ask.count}개를 짐에 넣어 오면 바칠 수 있어요."; Sfx.Play("deny", .55f); }
+            return y + 44;
+        }
+
+        // 12/06 호위꾼 (Escort): 하루 동안 도적을 한 번 막아 주고 끝나는 소비재
+        float DrawEscort(GameManager gm, PlayerState p, float y, float w)
+        {
+            bool active = Escort.Active;
+            string effect = active ? $"따라오는 중 · {Escort.HoursLeft}시간 남음 · 도적을 한 번 막아 줘요"
+                : "하루 동안 따라와서 도적을 한 번 쫓아 줘요 (쓰면 끝)";
+            if (Card(y, w, CuteUI.Pic.People, "호위꾼", active ? 0 : Escort.Price, effect, active ? "고용함" : "고용", !active))
+            {
+                if (!InRange()) { message = "장터 가까이에서 이용하세요."; return y + 44; }
+                string err = Escort.Hire();
+                message = err ?? "호위꾼을 하루 고용했다. 도적이 나오면 막아 준다.";
+                if (err != null) Sfx.Play("deny", .55f);
+            }
+            return y + 44;
         }
 
         void SendPigeon(TownData to)

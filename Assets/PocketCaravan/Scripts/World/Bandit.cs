@@ -147,6 +147,24 @@ namespace PocketCaravan
 
         void StartChase()
         {
+            // 12/06 Sam: 평판 존경이면 도적이 상단을 알아보고 비켜 주고, 호위꾼이 있으면 막아선다 (쫓기지 않음)
+            if (ReputationPerks.MapStanding() >= ReputationPerks.BanditsYieldFrom)
+            {
+                met = true;
+                Notify.Show($"도적이 상단 깃발을 알아보고 길을 비켜 준다. ({ReputationPerks.MapRegionName()} 평판 존경)", 4f);
+                Sfx.Play("success", .6f);
+                Leave();
+                return;
+            }
+            if (Escort.Active)
+            {
+                met = true;
+                Escort.Use();
+                Notify.Show("호위꾼이 막아서자 도적이 물러났다! (호위 계약 끝)", 4f);
+                Sfx.Play("success");
+                Leave();
+                return;
+            }
             state = State.Chase;
             stateTime = 0f;
             Sfx.Play("alert");
@@ -232,6 +250,11 @@ namespace PocketCaravan
             var gm = GameManager.I;
             var p = gm.Player;
             int toll = Mathf.Max(10, Mathf.RoundToInt(p.money * 0.15f));
+            if (ReputationPerks.MapStanding() >= ReputationPerks.HalfTollFrom)   // 12/06 평판 신뢰: 통행료 절반
+            {
+                toll = Mathf.Max(5, toll / 2);
+                Notify.Show($"{ReputationPerks.MapRegionName()}에서 신뢰받는 상단이라 도적이 통행료를 절반만 부른다.", 4f);
+            }
             string loot = gm.MostValuableCargoName();
             if (loot == null)
             {
