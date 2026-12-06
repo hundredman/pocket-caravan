@@ -323,8 +323,8 @@ namespace PocketCaravan
         {
             x = Mathf.Round(x); y = Mathf.Round(y);
             int d = (int)FoldBtn;
-            CuteUI.Circle(x, y, d, hover ? CuteUI.Interact : CuteUI.Paper2, hover ? CuteUI.InteractLo : CuteUI.Line, 1);
-            var c = hover ? CuteUI.White : CuteUI.Sub;
+            CuteUI.Circle(x, y, d, hover ? CuteUI.Interact : CuteUI.Paper2, hover ? CuteUI.InteractLo : CuteUI.Ink, 1);   // 12/06 Sam: 잘 안 보여서 칭호 단추처럼 진한 테
+            var c = hover ? CuteUI.White : CuteUI.Text;
             CuteUI.Fill(new Rect(x + 4f, y + 6f, d - 8f, 1f), c);
             if (!minus) CuteUI.Fill(new Rect(x + 6f, y + 4f, 1f, d - 8f), c);
             return CuteUI.Hit(new Rect(x, y, d, d), GUIContent.none, GUIStyle.none);
