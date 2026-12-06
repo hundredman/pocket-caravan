@@ -428,7 +428,8 @@ namespace PocketCaravan
             }
             // 11/19 윤채 ("이야기가 나오는데 위에 알림도 뜨니까 둘 다 보기 어렵다"): 대화·이야기 창이 떠 있는 동안 알림은 그리지 않고
             //   보이던 알림의 남은 시간도 멈춰 둔다 → 창을 닫으면 그때 이어서 보인다 (줄에서 기다린 시간도 세지 않는다)
-            if (DialogueUI.ShownRect.HasValue)
+            // 12/06 Sam 점검: 가운데 창이 떠 있으면 알림이 창 아래 테두리 뒤에 반쯤 걸쳐 보였다 → 대화창과 같이 멈췄다가 창을 닫으면 이어서 보인다
+            if (DialogueUI.ShownRect.HasValue || CuteUI.DimActive)
             {
                 entries.RemoveAll(e => e.key == "location");   // 도착한 곳 이름은 이야기가 끝난 뒤엔 늦은 소식이라 버린다
                 float dt = lastDrawAt > 0f ? now - lastDrawAt : 0f;

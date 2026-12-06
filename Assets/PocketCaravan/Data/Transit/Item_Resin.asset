@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PocketCaravan.ItemData
   id: transit_resin
   displayName: "\uC1A1\uC9C4 \uAFB8\uB7EC\uBBF8"
-  icon: {fileID: 21300000, guid: e67015ceccb714a64ba57e32a3b1157d, type: 3}
+  icon: {fileID: 21300000, guid: e018ae69264446fb99cfaf66ec8a354a, type: 3}
   weight: 2
   basePrice: 8
   originTown: {fileID: 11400000, guid: a5b9acd79b3164d42ad063c423c424aa, type: 2}

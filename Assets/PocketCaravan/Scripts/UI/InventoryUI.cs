@@ -83,6 +83,7 @@ namespace PocketCaravan
             CuteUI.Dim(); CuteUI.Window(r); CuteUI.TitlePlate(r.center.x, r.y - 11, "소지품");
             var paper = CuteUI.Paper;
             CuteUI.Fill(new Rect(r.x + 6, r.y + 6, r.width - 12, r.height - 12), new Color32(paper.r, paper.g, paper.b, 210));   // 창 안 점무늬를 옅게 (물품 그림 · 글이 먼저 보이게)
+            CuteUI.Keycap(r.xMax - 32 - CuteUI.KeycapWidth("Esc") - 3, r.y - 3, "Esc");   // 12/06 다른 창(장부·수첩·백과)처럼 닫기 옆 Esc 표시
             if (CuteUI.CloseButton(r.xMax - 32, r.y - 9)) { Close(); return; }
 
             // ---- 위: 적재량 · 가방 종류 · 돈 ----

@@ -88,6 +88,9 @@ namespace PocketCaravan
         {
             var gm = GameManager.I;
             if (gm == null || MapRoot.Current == null || UIState.PhotoMode || gm.Clock == null) return;
+            // 12/06 Sam 점검: 가운데 창(소지품·장부·수첩·장터·백과 등)의 위 제목 명패가 시계 칸을 반쯤 가렸다 → 창이 떠 있는 동안 시계를 숨긴다
+            // (창 뒤 어둠에 가려 어차피 읽기 어렵고, 메뉴 창에는 날짜·시각이 따로 있다)
+            if (CuteUI.DimActive) return;
             UIStyle.Begin();
             GUI.depth = openK > 0f ? -5 : -2;   // 달력을 펼치면 할 일 카드보다 위
             var clock = gm.Clock;

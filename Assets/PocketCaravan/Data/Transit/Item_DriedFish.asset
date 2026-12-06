@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PocketCaravan.ItemData
   id: transit_driedfish
   displayName: "\uB9D0\uB9B0 \uC0DD\uC120"
-  icon: {fileID: 21300000, guid: 972f867553cc74e608af6a74343b034c, type: 3}
+  icon: {fileID: 21300000, guid: 74290c03d1c849489a42252bf810e475, type: 3}
   weight: 2
   basePrice: 9
   originTown: {fileID: 11400000, guid: b6a420a608f7c4232a2b56c2441da62e, type: 2}
