@@ -1,0 +1,17 @@
+{
+ "note": "12/06 Sam UI 점검: 송진 꾸러미·말린 생선이 땔감·소금 그림을 빌려 쓰던 것을 자기 아이콘으로 (Art/Goryeo/Items/transit_resin·transit_driedfish). 그림 한 줄만 바뀌고 값은 그대로",
+ "files": {
+  "Assets/PocketCaravan/Data/Transit/Item_Resin.asset": [
+   {
+    "old": "  icon: {fileID: 21300000, guid: e67015ceccb714a64ba57e32a3b1157d, type: 3}\n",
+    "new": "  icon: {fileID: 21300000, guid: e018ae69264446fb99cfaf66ec8a354a, type: 3}\n"
+   }
+  ],
+  "Assets/PocketCaravan/Data/Transit/Item_DriedFish.asset": [
+   {
+    "old": "  icon: {fileID: 21300000, guid: 972f867553cc74e608af6a74343b034c, type: 3}\n",
+    "new": "  icon: {fileID: 21300000, guid: 74290c03d1c849489a42252bf810e475, type: 3}\n"
+   }
+  ]
+ }
+}
