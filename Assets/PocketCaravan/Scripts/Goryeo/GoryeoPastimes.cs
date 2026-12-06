@@ -30,22 +30,22 @@ namespace PocketCaravan
         }
 
         // 색 (고려 장터 그림에 맞춘 흙·나무·쪽빛)
-        static readonly Color32 Ink = new Color32(58, 40, 36, 255), Skin = new Color32(244, 208, 170, 255), Cloth = new Color32(246, 242, 232, 255),
+        internal static readonly Color32 Ink = new Color32(58, 40, 36, 255), Skin = new Color32(244, 208, 170, 255), Cloth = new Color32(246, 242, 232, 255),
             Wood = new Color32(150, 108, 66, 255), WoodHi = new Color32(196, 152, 100, 255), Rice = new Color32(250, 246, 236, 255),
             Red = new Color32(214, 84, 72, 255), Gold = new Color32(246, 196, 72, 255), Green = new Color32(112, 176, 108, 255), Dust = new Color32(222, 204, 176, 255);
 
         // 그리기 기준점 흔들림 (쿵 할 때 화면이 살짝 떨린다)
-        static float ox, oy;
-        static void F(float x, float y, float w, float h, Color32 c) => CuteUI.Fill(new Rect(Mathf.Round(x + ox), Mathf.Round(y + oy), Mathf.Round(w), Mathf.Round(h)), c);
+        internal static float ox, oy;
+        internal static void F(float x, float y, float w, float h, Color32 c) => CuteUI.Fill(new Rect(Mathf.Round(x + ox), Mathf.Round(y + oy), Mathf.Round(w), Mathf.Round(h)), c);
 
         static readonly Dictionary<string, Sprite> art = new Dictionary<string, Sprite>();
-        static Sprite Art(string path)
+        internal static Sprite Art(string path)
         {
             Sprite sp;
             if (!art.TryGetValue(path, out sp) || sp == null) art[path] = sp = Resources.Load<Sprite>("Goryeo/" + path);
             return sp;
         }
-        static void Put(Sprite sp, float x, float bottom, float scale, bool flipX, float squashX = 1f, float squashY = 1f)
+        internal static void Put(Sprite sp, float x, float bottom, float scale, bool flipX, float squashX = 1f, float squashY = 1f)
         {
             if (sp == null) return;
             float w = sp.rect.width * scale * squashX, h = sp.rect.height * scale * squashY;
@@ -56,14 +56,14 @@ namespace PocketCaravan
         /// <summary>놀이 소품(Resources/Goryeo/Pastimes/…)</summary>
         static void Prop(string name, float x, float bottom, bool flipX = false, float sx = 1f, float sy = 1f) => Put(Art("Pastimes/" + name), x, bottom, 2f, flipX, sx, sy);
         /// <summary>놀이 소품을 가운데 기준으로 (돌려 구운 화살·떡메)</summary>
-        static void PropC(string name, float cx, float cy)
+        internal static void PropC(string name, float cx, float cy)
         {
             var sp = Art("Pastimes/" + name); if (sp == null) return;
             Put(sp, cx, cy + sp.rect.height, 2f, false);
         }
         const string Keeper = "Stalls/Keepers/";
-        static bool Blink(int i) => ((int)(Time.unscaledTime * 6f) + i) % 2 == 0;
-        static void Shadow(float x, float y, float w, byte a = 60)
+        internal static bool Blink(int i) => ((int)(Time.unscaledTime * 6f) + i) % 2 == 0;
+        internal static void Shadow(float x, float y, float w, byte a = 60)
         {
             var c = new Color32(60, 40, 40, a);
             F(x - w / 2f, y, w, 3, c); F(x - w / 2f + 3, y - 1, w - 6, 5, c);
@@ -108,6 +108,10 @@ namespace PocketCaravan
             }
             void Open(PlayerController player) => base.Interact(player);
 
+            /// <summary>배경 그림 (12/06 베네치아 놀이도 이 무대를 같이 쓴다)</summary>
+            protected virtual Sprite BgSprite(string bg) => Art("Pastimes/" + bg);
+            /// <summary>왼쪽 위에 보이는 조작 키 (12/06 방향키로 하는 놀이도 있어서)</summary>
+            protected virtual string KeyHint => "Space";
             protected void Fresh() { bits.Clear(); shake = cheer = 0f; grade = 0; lastDraw = Time.unscaledTime; }
             protected void Shake(float amount = 1f) { shake = Mathf.Max(shake, amount); }
             protected void Cheer(float seconds = .7f) { cheer = Mathf.Max(cheer, seconds); }
@@ -143,7 +147,7 @@ namespace PocketCaravan
                 }
                 ox = oy = 0f;
                 F(0, 0, W, H, new Color32(214, 226, 214, 255));
-                var sp = Art("Pastimes/" + bg);
+                var sp = BgSprite(bg);
                 if (sp != null) CuteUI.Sprite(sp, new Rect(Mathf.Round((W - sp.rect.width * 2f) / 2f), H - sp.rect.height * 2f, sp.rect.width * 2f, sp.rect.height * 2f), new Rect(0, 0, 1, 1), false);
                 ox = shake > 0f ? Mathf.Round(Mathf.Sin(Time.unscaledTime * 80f) * 2f * shake) : 0f;
                 oy = shake > 0f ? Mathf.Round(Mathf.Cos(Time.unscaledTime * 65f) * 2f * shake) : 0f;
@@ -192,7 +196,7 @@ namespace PocketCaravan
                         Put(Art("Pastimes/" + (i < grade ? "star_on" : "star_off")), W / 2f + (i - 1) * 30f, 18f + 11f * pop, 2f, false, pop, pop);
                     }
                 }
-                CuteUI.Keycap(4, 4, "Space");
+                if (!string.IsNullOrEmpty(KeyHint)) CuteUI.Keycap(4, 4, KeyHint);
             }
             protected void Finale(float x, float y)
             {
@@ -583,6 +587,7 @@ namespace PocketCaravan
             new Place { map = "Gaegyeong", game = typeof(Tuho), at = new Vector2Int(31, 22) },
             new Place { map = "Naru", game = typeof(RiceCake), at = new Vector2Int(17, 53) },
             new Place { map = "Dakmok", game = typeof(Jegi), at = new Vector2Int(4, 20) },
+            new Place { map = "goryeo_songak", game = typeof(Swing), at = new Vector2Int(18, 47) },   // 12/06 단오 그네: 마을 장터 서쪽 숲 가장자리 풀밭
         };
 
         /// <summary>그 맵 장터에서 오른쪽 아래로 몇 칸 떨어진, 걸을 수 있고 비어 있는 칸 (장터가 없으면 길 가운데)</summary>
@@ -663,6 +668,7 @@ namespace PocketCaravan
             ActivityHints.Rules[typeof(Tuho)] = _ => ("투호", DoneToday("tuho"));
             ActivityHints.Rules[typeof(RiceCake)] = _ => ("떡메치기", DoneToday("tteok"));
             ActivityHints.Rules[typeof(Jegi)] = _ => ("제기차기", DoneToday("jegi"));
+            ActivityHints.Rules[typeof(Swing)] = _ => ("단오 그네", DoneToday("swing"));
             if (UnityEngine.Object.FindFirstObjectByType<Runner>() != null) return;
             var go = new GameObject("GoryeoPastimes");
             UnityEngine.Object.DontDestroyOnLoad(go);
