@@ -251,7 +251,7 @@ namespace PocketCaravan
 
             // 이름 · 칭호 + 장날 (초상 오른쪽)
             bool hover = titleBtn.Contains(Event.current.mousePosition);
-            CuteUI.Box(titleBtn, 6, hover ? CuteUI.Interact : CuteUI.Paper2, hover ? CuteUI.Ink : CuteUI.Line, 1);
+            CuteUI.Box(titleBtn, 6, hover ? CuteUI.Interact : CuteUI.Paper, CuteUI.Ink, 1);   // 12/06 Sam: 흐릿하지 않게 진한 테
             CuteUI.LabelCenter(titleBtn.center.x, titleBtn.center.y, "칭호", hover ? CuteUI.OnInteract : CuteUI.Text, true, true);
             var sel = NetCollection.Selected;
             float nameMax = titleBtn.x - 6 - 46;
