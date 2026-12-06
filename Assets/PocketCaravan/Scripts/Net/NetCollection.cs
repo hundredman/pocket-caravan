@@ -10,7 +10,8 @@ namespace PocketCaravan
     ///   만국 상인회가 정해진 값에 사 준다(이 창에서 팔기). 개수는 게임 메모(GetMemo "rare:아이디")라 저장 파일에 같이 남는다.
     /// - 칭호: 미니게임 기록 · 수집으로 얻는다. 하나를 골라 달면 온라인 이름표 위에 보인다.
     ///   이름표 표시(tag)는 "guild"(만국 상인회 표시) 뒤에 "__칭호아이디"를 붙여 보낸다 (서버는 그대로 전달만 한다).
-    /// - 창: O(온라인) 창 "수집 · 칭호" 단추 · 채팅 /도감. 왼쪽 희귀품 여덟 칸, 오른쪽 칭호 목록, 위에 보물 소문 한 줄.
+    /// - 12/06 Sam: 희귀품은 소지품(I) 창의 "희귀품" 탭(DrawRareTab, 보물 소문 한 줄 · 여덟 칸 · 팔기)에서 본다.
+    ///   칭호는 Tab 상태 칸의 이름 옆 "칭호" 단추로 이 창(칭호 고르기)을 연다. O(온라인) 창 단추 · 채팅 /칭호도 이 창, /도감 · /수집은 소지품 희귀품 탭.
     /// </summary>
     public class NetCollection : MonoBehaviour
     {
@@ -48,7 +49,6 @@ namespace PocketCaravan
 
         static NetCollection inst;
         bool open, wantOpen;
-        int pickRare = -1;
         float lastCheck;
         Rect lastWindow;
 
@@ -82,7 +82,7 @@ namespace PocketCaravan
             if (r == null || GM == null) return;
             GM.SetMemo("rare:" + id, Count(id) + 1);
             Sfx.Play("accept");
-            Notify.Event($"희귀품 「{r.name}」을(를) 얻었어요! {why} · 수집함(/도감)", 5f);
+            Notify.Event($"희귀품 「{r.name}」을(를) 얻었어요! {why} · 소지품(I) 희귀품 탭", 5f);
             GM.SaveNow();
         }
 
@@ -127,7 +127,7 @@ namespace PocketCaravan
             if (wantOpen && !UIState.Blocking && !UIState.JustClosed)
             {
                 wantOpen = false;
-                if (GM != null && UIState.TryOpen(this, Close)) { open = true; pickRare = -1; Sfx.Play("open"); }
+                if (GM != null && UIState.TryOpen(this, Close)) { open = true; Sfx.Play("open"); }
             }
             if (open && InputReader.CancelPressed()) { Close(); return; }
             // 1초마다: 새로 얻은 칭호를 알린다
@@ -138,7 +138,7 @@ namespace PocketCaravan
                 if (GM.GetMemo("title:got:" + t.id, 0f) >= 1f || !SafeMet(t)) continue;
                 GM.SetMemo("title:got:" + t.id, 1f);
                 if (t.id == "guild") continue;   // 상인회 가입은 그쪽 이야기가 따로 알린다
-                Notify.Event($"칭호 「{t.label}」을(를) 얻었어요! 수집함(/도감)에서 달면 이름표에 보여요", 5f);
+                Notify.Event($"칭호 「{t.label}」을(를) 얻었어요! Tab 상태 칸의 칭호 단추로 달 수 있어요", 5f);
                 Sfx.Play("accept");
             }
         }
@@ -147,7 +147,7 @@ namespace PocketCaravan
 
         public static bool IsOpen => inst != null && inst.open;
 
-        /// <summary>수집함을 연다. 채팅·온라인 창이 닫힌 다음 프레임에 열린다 (순위표와 같은 방식)</summary>
+        /// <summary>칭호 고르기 창을 연다. 채팅·온라인 창이 닫힌 다음 프레임에 열린다 (순위표와 같은 방식)</summary>
         public static void Open() { if (inst != null && !inst.open) inst.wantOpen = true; }
 
         void Close()
@@ -171,8 +171,9 @@ namespace PocketCaravan
                 else NetChat.System("시험: /시험 돈 · /시험 보물 · /시험 경매 · /시험 수집");
                 return true;
             }
-            if (w != "도감" && w != "칭호" && w != "수집" && w != "수집함") return false;
-            Open();
+            if (w == "칭호") { Open(); return true; }
+            if (w != "도감" && w != "수집" && w != "수집함" && w != "희귀품") return false;
+            InventoryUI.OpenRares();
             return true;
         }
 
@@ -181,55 +182,65 @@ namespace PocketCaravan
             if (!open || GM == null) return;
             UIStyle.Begin();
             GUI.depth = -10;
-            float w = Mathf.Min(460, UIStyle.VirtualWidth - 16), h = Mathf.Min(282, UIStyle.VirtualHeight - 30);
+            float w = Mathf.Min(300, UIStyle.VirtualWidth - 16), h = 16 + 16 + Titles.Length * 26 + 10;
             var r = lastWindow = new Rect(Mathf.Round((UIStyle.VirtualWidth - w) / 2), Mathf.Round((UIStyle.VirtualHeight - h) / 2 + 6), w, h);
-            CuteUI.Dim(); CuteUI.Window(r); CuteUI.TitlePlate(r.center.x, r.y - 11, "수집 · 칭호");
+            CuteUI.Dim(); CuteUI.Window(r); CuteUI.TitlePlate(r.center.x, r.y - 11, "칭호");
             CuteUI.Keycap(r.xMax - 32 - CuteUI.KeycapWidth("Esc") - 3, r.y - 3, "Esc");
             if (CuteUI.CloseButton(r.xMax - 32, r.y - 9)) { Close(); return; }
+            DrawTitles(new Rect(r.x + 16, r.y + 16, w - 32, h - 26));
+        }
 
-            // 보물 소문 한 줄
+        /// <summary>12/06 소지품(I) 창 "희귀품" 탭: 왼쪽 grid = 보물 소문 한 줄 + 여덟 칸, 오른쪽 detail = 고른 희귀품 설명 · 상인회에 팔기</summary>
+        public static void DrawRareTab(Rect grid, Rect detail, ref int pick)
+        {
             string rumor = NetTreasure.Rumor;
-            var rr = new Rect(r.x + 16, r.y + 18, w - 32, 16);
+            var rr = new Rect(grid.x, grid.y, grid.width, 16);
             CuteUI.Box(rr, 6, CuteUI.Paper2, CuteUI.Line, 1);
             CuteUI.Icon(CuteUI.Pic.Star4, rr.x + 6, rr.center.y - 3, 1, CuteUI.Deco);
             CuteUI.Label(rr.x + 16, rr.center.y, TradeLedgerUI.Fit(rumor, rr.width - 22, true, false), CuteUI.Text, true);
 
-            float top = r.y + 42;
-            DrawRares(new Rect(r.x + 16, top, 200, r.yMax - 14 - top));
-            DrawTitles(new Rect(r.x + 228, top, w - 244, r.yMax - 14 - top));
-        }
-
-        void DrawRares(Rect a)
-        {
-            CuteUI.Label(a.x, a.y + 6, $"희귀품 {Kinds}/{Rares.Length}", CuteUI.Text, false, true);
-            const float cell = 46, gap = 5;
+            float top = rr.yMax + 6;
+            float hx = CuteUI.Label(grid.x, top + 6, "희귀품", CuteUI.Text, true, true);
+            CuteUI.Label(hx + 5, top + 6, $"{Kinds}/{Rares.Length}종", CuteUI.Sub, true);
+            const float gap = 5;
+            float cell = Mathf.Min(46, Mathf.Floor((grid.width - 3 * gap) / 4));
             for (int i = 0; i < Rares.Length; i++)
             {
                 var rare = Rares[i];
                 int n = Count(rare.id);
-                var c = new Rect(a.x + (i % 4) * (cell + gap), a.y + 16 + (i / 4) * (cell + gap), cell, cell);
-                bool on = i == pickRare;
+                var c = new Rect(grid.x + (i % 4) * (cell + gap), top + 16 + (i / 4) * (cell + gap), cell, cell);
+                bool on = i == pick;
                 CuteUI.Box(c, 6, n > 0 ? CuteUI.Paper : CuteUI.ZeroSoft, on ? CuteUI.Interact : n > 0 ? CuteUI.Deco : CuteUI.Line, on ? 2 : 1);
                 RareIcon(rare, c.center.x - 16, c.center.y - 18, 2, n > 0);
                 if (n > 1) CuteUI.LabelRight(c.xMax - 4, c.yMax - 7, "×" + n, CuteUI.Text, true, true);
-                if (CuteUI.Hit(c, GUIContent.none, GUIStyle.none)) { pickRare = on ? -1 : i; Sfx.Play("open", .4f); }
+                if (CuteUI.Hit(c, GUIContent.none, GUIStyle.none)) { pick = on ? -1 : i; Sfx.Play("open", .4f); }
             }
-            float dy = a.y + 16 + 2 * (cell + gap) + 4;
-            var d = new Rect(a.x, dy, a.width, a.yMax - dy);
-            CuteUI.Box(d, 6, CuteUI.Paper2, CuteUI.Line, 1);
-            if (pickRare < 0)
+            float ny = top + 16 + 2 * (cell + gap) + 4;
+            CuteUI.WrapWords(grid.x, ny, grid.width, "경매 낙찰 · 보물 상자 · 진품 감정으로 모아요. 짐 무게에 들지 않아요", CuteUI.Sub, true);
+
+            var d = detail;
+            CuteUI.Label(d.x, d.y + 6, "희귀품 정보", CuteUI.Text, true, true);
+            d = new Rect(d.x, d.y + 16, d.width, d.height - 16);
+            if (pick < 0 || pick >= Rares.Length)
             {
-                CuteUI.WrapWords(d.x + 8, d.y + 6, d.width - 16, "경매 낙찰 · 보물 상자 · 진품 감정으로 모아요. 칸을 누르면 자세히 보여요", CuteUI.Sub, true);
+                CuteUI.LabelCenter(d.center.x, d.y + 50, "희귀품을 골라", CuteUI.Text, true, true);
+                CuteUI.LabelCenter(d.center.x, d.y + 64, "자세히 살펴보세요", CuteUI.Sub, true);
                 return;
             }
-            var p = Rares[pickRare];
+            var p = Rares[pick];
             int have = Count(p.id);
-            float nx = CuteUI.Label(d.x + 8, d.y + 10, have > 0 ? p.name : "???", CuteUI.Text, false, true);
-            CuteUI.Label(nx + 6, d.y + 10.5f, p.region, CuteUI.Sub, true);
-            CuteUI.WrapWords(d.x + 8, d.y + 18, d.width - 16, have > 0 ? p.desc : "아직 못 본 희귀품이에요", CuteUI.Sub, true);
+            CuteUI.Box(new Rect(d.x, d.y + 2, 38, 38), 4, have > 0 ? CuteUI.Paper : CuteUI.ZeroSoft, CuteUI.Deco, 1);
+            RareIcon(p, d.x + 3, d.y + 5, 2, have > 0);
+            float nx = CuteUI.Label(d.x + 46, d.y + 12, TradeLedgerUI.Fit(have > 0 ? p.name : "???", d.width - 46 - 30, false, true), CuteUI.Text, false, true);
+            if (have > 0) CuteUI.Label(nx + 4, d.y + 12.5f, "× " + have, CuteUI.Sub, true);
+            CuteUI.Label(d.x + 46, d.y + 28, p.region, CuteUI.Sub, true);
+            float y = d.y + 46 + CuteUI.WrapWords(d.x + 4, d.y + 46, d.width - 8, have > 0 ? p.desc : "아직 못 본 희귀품이에요", CuteUI.Sub, true);
+            CuteUI.Box(new Rect(d.x, y + 6, d.width, 17), 5, CuteUI.Paper2, CuteUI.Paper2, 0);
+            CuteUI.Label(d.x + 6, y + 14.5f, "상인회 감정가", CuteUI.Sub, true);
+            CuteUI.LabelRight(d.xMax - 6, y + 14.5f, p.value + "냥", CuteUI.Text, true, true);
             if (have > 0)
             {
-                var sell = new Rect(d.x + 8, d.yMax - 26, d.width - 16, 20);
+                var sell = new Rect(d.x, d.yMax - 22, d.width, 20);
                 if (CuteUI.SoftButton(sell, $"상인회에 팔기 (+{p.value}냥)"))
                 {
                     GM.SetMemo("rare:" + p.id, have - 1);
@@ -244,8 +255,7 @@ namespace PocketCaravan
         void DrawTitles(Rect a)
         {
             var sel = Selected;
-            CuteUI.Label(a.x, a.y + 6, "칭호", CuteUI.Text, false, true);
-            CuteUI.LabelRight(a.xMax, a.y + 6, sel != null ? $"달고 있는 칭호 「{sel.label}」" : "칭호를 골라 달아 보세요", CuteUI.Sub, true);
+            CuteUI.Label(a.x, a.y + 6, sel != null ? $"달고 있는 칭호 「{sel.label}」 · 온라인 이름표에 보여요" : "얻은 칭호를 골라 달아 보세요 · 온라인 이름표에 보여요", CuteUI.Sub, true);
             float y = a.y + 16;
             const float rowH = 22;
             for (int i = 0; i < Titles.Length; i++)
